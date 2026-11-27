@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Frontend
+node_modules/
+dist/
+.vite/
+
+# Local datasets, recordings, model weights and generated outputs
+data/
+models/
+artifacts/
+reports/generated/
+*.wav
+*.edf
+*.bdf
+*.fif
+*.mat
+*.pkl
+*.pickle
+*.joblib
+*.npy
+*.npz
+
+# Local environment and editor files
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Independent audit evidence contains participant-level IDs (local only)
+reports/audit/

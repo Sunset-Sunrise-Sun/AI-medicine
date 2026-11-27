@@ -1,0 +1,10 @@
+# Round 1 — data & model layer dependencies
+# Verified on Windows 11 + Python 3.14.7 (2026-11-28, see docs/ROUND1_REPORT.md).
+# No web framework is required in round 1; FastAPI/Vue are round-2 concerns.
+# The voice module only needs numpy/scipy/scikit-learn (per the member's
+# requirements.txt); its trained model file is NOT included in any repository.
+
+numpy==2.5.3
+scipy==1.18.1
+scikit-learn==1.9.1
+joblib==1.6.0
