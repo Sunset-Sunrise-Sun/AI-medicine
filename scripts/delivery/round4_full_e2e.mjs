@@ -171,7 +171,9 @@ async function main() {
       ),
       partial_banner: await evaluate("!!document.querySelector('[data-test=\"partial-banner\"]')"),
       analysis_observations: await evaluate("!!document.querySelector('[data-test=\"analysis-observations\"]')"),
-      pairing_warning: await evaluate("document.querySelector('[data-test=\"pairing-warning\"]')?.textContent || ''"),
+      pairing_warning_removed: await evaluate("!document.querySelector('[data-test=\"pairing-warning\"]')"),
+      validity_footer: await evaluate("document.querySelector('[data-test=\"eeg-scientific-validity-notice\"]')?.textContent || ''"),
+      validity_footer_after_limitations: await evaluate("(() => { const f=document.querySelector('[data-test=\"eeg-scientific-validity-notice\"]'); const l=document.querySelector('[data-test=\"section-limitations\"]'); return !!(f && l && (l.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING)); })()"),
       voice_contributions: await evaluate("!!document.querySelector('[data-test=\"contributions-pt\"]')"),
       eeg_contributions: await evaluate("!!document.querySelector('[data-test=\"contributions-eeg-mdd\"]')"),
       limitations: await evaluate("!!document.querySelector('[data-test=\"limitations-list\"]')"),
@@ -197,7 +199,9 @@ async function main() {
     if (!run.label_matches) fail(`${voiceId}: displayed label ${run.displayed_label} != ${expectedText}`)
     if (run.partial_banner) fail(`${voiceId}: unexpected partial banner in full report`)
     if (!run.analysis_observations) fail(`${voiceId}: missing research observations`)
-    if (!run.pairing_warning.includes("假设性双模态配对")) fail(`${voiceId}: missing hypothetical pairing warning`)
+    if (!run.pairing_warning_removed) fail(`${voiceId}: pairing warning still visible`)
+    if (!run.validity_footer.includes("科学有效性提示")) fail(`${voiceId}: missing footer validity notice`)
+    if (!run.validity_footer_after_limitations) fail(`${voiceId}: footer validity notice not after limitations`)
     if (!run.voice_contributions || !run.eeg_contributions) fail(`${voiceId}: missing feature contributions`)
     if (!run.limitations) fail(`${voiceId}: missing limitations`)
     if (!run.voice_waveform_svg || !run.voice_spectrogram_canvas) fail(`${voiceId}: voice charts missing`)

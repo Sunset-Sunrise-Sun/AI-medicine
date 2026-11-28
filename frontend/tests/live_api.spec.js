@@ -62,7 +62,8 @@ maybe('真实后端联调（LIVE_API_BASE）', () => {
     expect(result.eeg.explanation.available).toBe(true)
     expect(result.eeg.explanation.top_positive.length).toBeGreaterThan(0)
     expect(result.analysis.cross_modal.hypothetical).toBe(true)
-    expect(wrapper.find('[data-test="pairing-warning"]').text()).toContain('假设性双模态配对')
+    expect(wrapper.find('[data-test="pairing-warning"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="eeg-scientific-validity-notice"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="analysis-observations"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="eeg-band-contributions"]').exists()).toBe(true)
     expect(

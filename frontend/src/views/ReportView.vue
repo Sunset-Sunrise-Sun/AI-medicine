@@ -49,20 +49,11 @@
           </li>
         </ul>
       </div>
-      <p class="pairing-warning sub-note" data-test="pairing-warning">
-        假设性双模态配对：两份样本没有真实受试者配对关系，不代表同一真实受试者。
-        两个模型结果独立呈现，不生成疾病概率、联合概率或临床诊断结论。
-      </p>
     </section>
 
     <!-- 02 语音模型分析 -->
     <section class="report-section report-card" data-test="section-voice-analysis">
       <h2><span class="section-number">02</span>语音模型分析</h2>
-      <div class="validity-notice validity-notice-voice" data-test="voice-reliability-notice">
-        <strong>语音结果说明</strong>
-        <p>已完成真实 V2 推理接入；官方第五折指标尚未在本项目本地独立复算，不能作为本产品的独立验证结果。</p>
-        <p>5 份演示样本仅用于端到端演示，不构成独立准确率评估；分数不是患病概率。</p>
-      </div>
       <template v-if="voiceSuccess">
         <div class="analysis-headline">
           <strong>{{ voiceAnalysis.label_text }}</strong>
@@ -115,15 +106,6 @@
     <!-- 03 EEG 模型分析 -->
     <section class="report-section report-card" data-test="section-eeg-analysis">
       <h2><span class="section-number">03</span>EEG 模型分析</h2>
-      <div class="validity-notice validity-notice-eeg" data-test="eeg-scientific-validity-notice">
-        <strong>科学有效性提示（重要）</strong>
-        <ul class="validity-list">
-          <li>20/22 通道与 archive 标签高度相关；仅通道数或文件元数据即可达到较高 BACC。</li>
-          <li>同格式（20 通道）实验的平衡准确率约 0.53，接近随机；该子集 HC 仅 5 人，22 通道子集 MDD 仅 1 人，类别严重不平衡。</li>
-          <li>现有分类结果不能证明模型识别了抑郁相关脑电信号；按当前数据，EEG 分类性能研究判定为 NO-GO，仅保留研究演示与信号可视化。</li>
-          <li>不用于个体风险判断或临床诊断。</li>
-        </ul>
-      </div>
       <template v-if="eegSuccess">
         <div class="analysis-headline">
           <strong>{{ eegAnalysis.label_text }}</strong>
@@ -268,6 +250,16 @@
         不是单相抑郁诊断。两个模块结果独立，不代表临床诊断，也不构成综合患病概率。
       </p>
     </section>
+
+    <div class="validity-notice validity-notice-eeg validity-footer" data-test="eeg-scientific-validity-notice">
+      <strong>科学有效性提示（重要）</strong>
+      <ul class="validity-list">
+        <li>20/22 通道与 archive 标签高度相关；仅通道数或文件元数据即可达到较高 BACC。</li>
+        <li>同格式（20 通道）实验的平衡准确率约 0.53，接近随机；该子集 HC 仅 5 人，22 通道子集 MDD 仅 1 人，类别严重不平衡。</li>
+        <li>现有分类结果不能证明模型识别了抑郁相关脑电信号；按当前数据，EEG 分类性能研究判定为 NO-GO，仅保留研究演示与信号可视化。</li>
+        <li>不用于个体风险判断或临床诊断。</li>
+      </ul>
+    </div>
   </section>
 </template>
 

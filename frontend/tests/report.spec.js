@@ -282,14 +282,17 @@ describe('ReportView（综合报告页）', () => {
     expect(sections).toHaveLength(5)
   })
 
-  it('研究性分析展示特征贡献、假设性配对标识与局限性', async () => {
+  it('研究性分析展示特征贡献与局限性，底部提示科学有效性', async () => {
     const wrapper = await mountReport()
     expect(wrapper.find('[data-test="analysis-observations"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="contributions-eeg-mdd"]').text()).toContain('C3 · beta 相对功率')
     expect(wrapper.find('[data-test="eeg-band-contributions"]').text()).toContain('alpha')
     expect(wrapper.find('[data-test="section-eeg-analysis"]').text()).toContain('archive_MDD')
-    expect(wrapper.find('[data-test="pairing-warning"]').text()).toContain('假设性双模态配对')
-    expect(wrapper.find('[data-test="pairing-warning"]').text()).toContain('不生成疾病概率')
+    expect(wrapper.find('[data-test="pairing-warning"]').exists()).toBe(false)
+    const validityFooter = wrapper.find('[data-test="eeg-scientific-validity-notice"]')
+    expect(validityFooter.exists()).toBe(true)
+    expect(validityFooter.text()).toContain('科学有效性提示')
+    expect(validityFooter.text()).toContain('不用于个体风险判断或临床诊断')
     expect(wrapper.find('[data-test="section-limitations"]').text()).toContain('标签空间')
     expect(wrapper.find('[data-test="disclaimer"]').text()).toContain('不构成临床诊断')
     // 不生成任何未经支持的个体化临床判断
@@ -378,7 +381,8 @@ describe('ReportView（综合报告页）', () => {
     expect(wrapper.find('[data-test="result-card-voice"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="result-card-eeg"]').exists()).toBe(true)
     expect(text).toContain('两模型来自不同数据集与标签空间')
-    expect(text).toContain('不生成疾病概率、联合概率或临床诊断结论')
+    expect(wrapper.find('[data-test="pairing-warning"]').exists()).toBe(false)
+    expect(text).toContain('两个模块结果独立')
     // 不出现任何“综合患病概率 = 数值”式的融合输出
     expect(text).not.toMatch(/综合患病概率\s*[:：=]\s*\d/)
   })
