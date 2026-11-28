@@ -270,7 +270,7 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
   1. **P1 超时未真正中断**：原实现使用 `with ThreadPoolExecutor`，退出时 `shutdown(wait=True)` 仍会等待已超时的慢线程（审查实测：0.1 s 预算 + 3.0 s 模块 → 请求耗时 3.012 s）。已改为不使用上下文管理器，超时后 `shutdown(wait=False, cancel_futures=True)` 立即返回；新增单元测试断言「2 s stub / 0.1 s 预算 → 响应耗时 < 0.8 s」，并通过。
   2. **P1 提交/推送占位**：审查时属于「实现完成、尚未提交」的中间状态；最终提交与推送在 §12 记录，验收报告不再保留占位符。
   3. **P1 审查报告路径缺失**：审查报告已落到本地 `reports/audit/round3_independent_audit.md`（`.gitignore` 忽略），验收报告引用并内联摘要。
-  4. **P2 文档一致性**：`/api/health` 版本由 `2.0.0-round2` 改为 `2.0.0-round3`；README 章节名去掉“Round 2”；BLOCKED / NOT VERIFIED 术语统一；验收统计修正为 PASS 19 / BLOCKED 2 / NOT VERIFIED 1；`TIMEOUT` 文案改为「立即返回超时状态、不再等待该模块」。
+  4. **P2 文档一致性**：`/api/health` 版本由 `2.0.0-round2` 改为 `2.0.0-round3`；README 章节名去掉“Round 2”；BLOCKED / NOT VERIFIED 术语统一；验收统计按最终口径修正为 PASS 18 / PARTIAL PASS 1 / BLOCKED 2 / NOT VERIFIED 1；`TIMEOUT` 文案改为「立即返回超时状态、不再等待该模块」。
 - 保留的审查未验证项：真实模块超时未人为制造、打印对话框手动另存步骤、Chrome/Firefox 兼容性、`npm run build` 未由审查员重跑（避免写仓库）。
 
 ---

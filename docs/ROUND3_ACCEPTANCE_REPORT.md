@@ -40,7 +40,7 @@
 | 10 | 模块独立性 | **PASS（部分模拟）** | 单模块失败/异常互不影响（API 实测 + 编排层单测）；真实双模块并行因语音缺失为 BLOCKED |
 | 11 | 前后端接口契约 | **PASS** | `/api/health`、`/api/samples`、`/api/analyze` 与 `src/common/contract.py` 一致；返回前校验 |
 | 12 | 三个页面 | **PASS** | 首页 / 样本选择 / 综合报告；无新增页面 |
-| 13 | 五项固定可视化 | **PASS（分项见 §3.1）** | 摘要卡片 + 两个 EEG 真实图表 PASS；语音两项为 BLOCKED 占位，不伪造 |
+| 13 | 五项固定可视化 | **PARTIAL PASS** | 综合摘要及两项 EEG 图表完成；语音两项 BLOCKED（占位，不伪造） |
 | 14 | 重复点击 | **PASS** | 连点 3 次仅 1 次 `/api/analyze` 请求 |
 | 15 | 无效样本 ID | **PASS** | `SAMPLE_NOT_FOUND`，整体 `failed`，不崩溃 |
 | 16 | 两模块均失败 | **PASS** | `overall_status=failed` |
@@ -51,7 +51,7 @@
 | 21 | 文档完整性 | **PASS** | README、API、Round 3 实施与验收报告、未解决问题清单 |
 | 22 | 独立审查 | **PASS（审查已执行；发现 3 项 P1 已修复）** | 独立审查员复跑并出具报告：`reports/audit/round3_independent_audit.md`（本地，不提交公开仓库）；摘要见 §5 |
 
-统计：**PASS 19 项 / BLOCKED 2 项（#5、#9）/ NOT VERIFIED 1 项（#17）/ FAIL 0 项**（共 22 项）。
+统计：**PASS 18 项 / PARTIAL PASS 1 项（#13）/ BLOCKED 2 项（#5、#9）/ NOT VERIFIED 1 项（#17）/ FAIL 0 项**（共 22 项）。
 
 > 独立审查曾指出一项产品缺陷（超时未真正中断，P1）：审查实测 0.3 s 模块 + 0.1 s 预算时请求会等待慢线程。该缺陷已修复（改为超时后不 join 慢线程），并新增「响应耗时 < 0.8 s」单元测试断言；修复后重新执行了后端/前端/端到端回归。
 

@@ -41,6 +41,11 @@ from pathlib import Path
 import pymupdf
 from pypdf import PdfReader
 
+try:  # package import (pytest / `python -m scripts.delivery.verify_pdf`)
+    from scripts.delivery.pdf_status import classify_chart_acceptance
+except ImportError:  # direct script execution
+    from pdf_status import classify_chart_acceptance
+
 CJK = re.compile(r"[\u4e00-\u9fff]")
 EEG_CHANNELS = [
     "Fp1", "F3", "C3", "P3", "O1", "F7", "T3", "T5", "Fz",
@@ -187,7 +192,7 @@ def main() -> int:
         check(
             "voice_real_charts_not_claimed",
             True,
-            "voice waveform/spectrogram are BLOCKED placeholders in this PDF; not counted as real charts",
+            "voice chart placeholders are BLOCKED/not-verified, never real-chart PASS",
         )
 
     # ---------------------------------------------------- headings are not charts
@@ -222,37 +227,39 @@ def main() -> int:
     )
 
     # ------------------------------------------------------- acceptance mapping
-    chart_acceptance = {
-        "summary_cards": {
-            "status": "PASS" if checks["summary_cards_present"]["pass"] else "FAIL",
-            "evidence": "summary heading + voice/EEG result cards",
-        },
-        "eeg_multi_lead_waveform": {
-            "status": "PASS_TEXT_EVIDENCE" if eeg_waveform_text_evidence else "FAIL",
-            "evidence": "19 channel labels present in PDF text; visual confirmation via rendered pages",
-        },
-        "eeg_band_power": {
-            "status": "PASS_TEXT_EVIDENCE" if eeg_band_text_evidence else "FAIL",
-            "evidence": "four band names present in PDF text; visual confirmation via rendered pages",
-        },
-        "voice_waveform": {
-            "status": "BLOCKED" if voice_charts_blocked else "NOT_ASSESSED_IN_PARTIAL_REPORT",
-            "evidence": "not-ready placeholder present; no real voice chart" if voice_charts_blocked else "",
-        },
-        "voice_spectrogram": {
-            "status": "BLOCKED" if voice_charts_blocked else "NOT_ASSESSED_IN_PARTIAL_REPORT",
-            "evidence": "not-ready placeholder present; no real voice chart" if voice_charts_blocked else "",
-        },
-        "partial_report_pdf": {"status": "PASS", "evidence": "this PDF (voice not ready + EEG success)"},
-        "both_modules_success_pdf": {
-            "status": "BLOCKED" if voice_charts_blocked else "NEEDS_SEPARATE_REPORT",
-            "evidence": "voice model/WAV are not delivered; not fabricated",
-        },
+    # Base checks exclude the voice placeholder checks and this mapping's own
+    # self-check, so a failure in any *other* required check can never be
+    # reported as a passing partial report.
+    _NOT_BASE_CHECKS = {
+        "voice_not_ready_placeholders_present",
+        "voice_real_charts_not_claimed",
+        "chart_acceptance_semantics",
+    }
+    base_checks_ok = all(
+        item["pass"] for name, item in checks.items() if name not in _NOT_BASE_CHECKS
+    )
+    chart_acceptance = classify_chart_acceptance(
+        summary_cards_ok=checks["summary_cards_present"]["pass"],
+        eeg_waveform_text_evidence=eeg_waveform_text_evidence,
+        eeg_band_power_text_evidence=eeg_band_text_evidence,
+        voice_waveform_placeholder=voice_wave_placeholder,
+        voice_spectrogram_placeholder=voice_spec_placeholder,
+        base_checks_ok=base_checks_ok,
+    )
+    voice_statuses = {
+        "waveform": chart_acceptance["voice_waveform"]["status"],
+        "spectrogram": chart_acceptance["voice_spectrogram"]["status"],
     }
     check(
         "chart_acceptance_semantics",
-        True,
-        "voice placeholders are recorded as BLOCKED, never as real chart PASS",
+        all(status != "PASS" for status in voice_statuses.values()),
+        {
+            "voice_statuses": voice_statuses,
+            "rule": (
+                "voice charts are BLOCKED (placeholder) or NOT_VERIFIED "
+                "(no placeholder, unproven); never PASS from text checks"
+            ),
+        },
     )
 
     ok = all(item["pass"] for item in checks.values())
