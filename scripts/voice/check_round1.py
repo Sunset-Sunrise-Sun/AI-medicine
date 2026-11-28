@@ -3,6 +3,7 @@
 
     python scripts/voice/check_round1.py
     python scripts/voice/check_round1.py --json reports/voice_check_round1.json
+    python scripts/voice/check_round1.py --androids-repo data/external/androids_corpus
     python scripts/voice/check_round1.py --strict   # exit 1 when BLOCKED items exist
 
 Every row is produced by something actually executed or inspected at run time;
@@ -52,7 +53,50 @@ REQUIRED_REPO_FILES = (
 #: Recommended delivery names for the 5 demo samples (data/ is git-ignored).
 EXPECTED_SAMPLE_NAMES = tuple(f"sample_{i:02d}.wav" for i in range(1, 6))
 
+#: Optional Androids Corpus location.  Precedence: ``--androids-repo`` CLI ->
+#: ``$ANDROIDS_REPO`` environment variable -> repository-relative default.
+#: Nothing is hard-coded to a specific machine or drive letter.
+ENV_ANDROIDS_REPO = "ANDROIDS_REPO"
+DEFAULT_ANDROIDS_REPO_RELATIVE = Path("data", "external", "androids_corpus")
+
 ROWS: list[dict[str, str]] = []
+
+
+def resolve_androids_repo(
+    cli_value: str | None = None, environ: dict[str, str] | None = None
+) -> tuple[Path, str]:
+    """Resolve the Androids Corpus path and where it came from (never raises)."""
+    env = os.environ if environ is None else environ
+    if cli_value:
+        return Path(cli_value).expanduser(), "--androids-repo"
+    env_value = env.get(ENV_ANDROIDS_REPO)
+    if env_value:
+        return Path(env_value).expanduser(), f"${ENV_ANDROIDS_REPO}"
+    return PROJECT_ROOT / DEFAULT_ANDROIDS_REPO_RELATIVE, "仓库相对默认路径"
+
+
+def describe_training_data(androids_repo: Path, source: str) -> tuple[str, str]:
+    """Describe the configured training-data directory without crashing.
+
+    Returns ``(status, detail)`` for the "[代码] 训练数据" row.  A missing
+    directory is reported clearly instead of probing a fixed drive letter.
+    """
+    fold_lists = androids_repo / "fold-lists.csv"
+    audio_root = androids_repo / "Reading-Task" / "audio"
+    if not androids_repo.is_dir():
+        return STATUS_BLOCKED, (
+            f"训练数据目录不存在（{source}）: {androids_repo}；"
+            "可通过 --androids-repo 或环境变量 $ANDROIDS_REPO 指定（未找到，不中断检查）"
+        )
+    if not fold_lists.is_file():
+        return STATUS_BLOCKED, (
+            f"训练数据目录已配置（{source}）: {androids_repo}，但缺少 fold-lists.csv；"
+            f"Reading-Task/audio 存在: {audio_root.is_dir()}"
+        )
+    return STATUS_PASS, (
+        f"训练数据目录（{source}）: {androids_repo}；fold-lists.csv 存在: True；"
+        f"Reading-Task/audio 存在: {audio_root.is_dir()}"
+    )
 
 
 def prefer_utf8_when_piped() -> None:
@@ -139,7 +183,9 @@ def write_synthetic_wav(path: Path, seconds: float, sample_rate: int = 16000) ->
 # ---------------------------------------------------------------------------
 # sections
 # ---------------------------------------------------------------------------
-def check_code(check_repo: Path | None) -> None:
+def check_code(
+    check_repo: Path | None, androids_repo: Path, androids_source: str
+) -> None:
     repo = adapter.find_repo_dir()
     if repo is None:
         add(
@@ -176,13 +222,10 @@ def check_code(check_repo: Path | None) -> None:
     else:
         add("[代码] V2 同目录要求", STATUS_BLOCKED, "缺少其中一个脚本")
 
-    add(
-        "[代码] 训练数据",
-        STATUS_BLOCKED,
-        "未找到 Androids Corpus（README 示例 F:\\数模真题\\Androids-Corpus）。"
-        f"fold-lists.csv 存在: {(repo / 'fold-lists.csv').is_file()}; "
-        f"F: 盘存在: {Path('F:/').exists()}",
+    training_status, training_detail = describe_training_data(
+        androids_repo, androids_source
     )
+    add("[代码] 训练数据", training_status, training_detail)
 
 
 def check_runtime(repo: Path | None) -> None:
@@ -479,12 +522,22 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Voice module round-1 readiness report.")
     parser.add_argument("--json", default=None, help="also write machine-readable report here")
     parser.add_argument(
+        "--androids-repo",
+        default=None,
+        help=(
+            "Androids Corpus 本地路径（含 fold-lists.csv 与 Reading-Task/audio）；"
+            "也可通过环境变量 $ANDROIDS_REPO 指定；"
+            "默认使用仓库相对路径 data/external/androids_corpus"
+        ),
+    )
+    parser.add_argument(
         "--strict", action="store_true", help="exit 1 when any BLOCKED item exists"
     )
     args = parser.parse_args(argv)
 
+    androids_repo, androids_source = resolve_androids_repo(args.androids_repo)
     repo = adapter.find_repo_dir()
-    check_code(repo)
+    check_code(repo, androids_repo, androids_source)
     check_runtime(repo)
     check_model(repo)
     check_retraining(repo)
@@ -533,6 +586,8 @@ def main(argv: list[str] | None = None) -> int:
             "rows": ROWS,
             "samples": samples,
             "readiness": adapter.readiness(),
+            "training_data_dir": str(androids_repo),
+            "training_data_source": androids_source,
         }
         out_path = Path(args.json)
         out_path.parent.mkdir(parents=True, exist_ok=True)

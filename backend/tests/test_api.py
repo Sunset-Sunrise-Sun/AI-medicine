@@ -309,6 +309,28 @@ def test_contract_guard_rejects_fabricated_result():
         services.to_public_result(bad)
 
 
+def test_clean_text_url_and_path_matrix():
+    """Explicit matrix for the P2-2 sanitizer (URLs preserved, paths removed)."""
+    clean = services._clean_text
+    github = "https://github.com/66lenomee66/-"
+    with_port = "https://example.com:8443/path"
+    loopback = "http://127.0.0.1:8000/api"
+    assert github in clean(f"仓库 {github}")
+    assert with_port in clean(f"地址 {with_port}")
+    assert loopback in clean(f"服务 {loopback}")
+    for bad in (
+        "C:/example/model.pkl",
+        "D:\\example\\model.pkl",
+        "/home/demo/a.pkl",
+        "/Users/demo/a.pkl",
+        "/mnt/data/a.pkl",
+    ):
+        out = clean(f"路径 {bad} 结束")
+        assert bad not in out
+        assert "model.pkl" not in out and "a.pkl" not in out
+    assert clean("中文：冒号不是路径") == "中文：冒号不是路径"
+
+
 def test_public_filter_drops_internal_fields_and_paths():
     result = {
         "module": "eeg",
