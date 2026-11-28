@@ -291,6 +291,9 @@ python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
 
 ## 12. Git commit SHA
 
-- 代码提交（本轮全部实现）：`cc6aa4d0b2fbea1dea5d204911286a5edb5716d1`
-- 分支：`feat/round2-product-integration`
-- 远程推送：见提交后实测结果（若 GitHub 认证/网络不可用，保留本地提交并如实说明，不覆盖 `main`）。
+- 代码提交（Round 2 全部实现 + 测试）：`cc6aa4d0b2fbea1dea5d204911286a5edb5716d1`
+- 实施报告提交：`57ab3098a0a025546d44f8575b3920ea868df1a3`
+- 远程推送：**成功**。已创建 `origin/feat/round2-product-integration`
+  （推送后分支 tip 为更新本节后的文档提交，最终 SHA 以
+  `git ls-remote origin feat/round2-product-integration` 为准）。
+- `main` 分支未被修改：`e6128a0d7eac3589ea688dd061dbcd7170002fa5`。
