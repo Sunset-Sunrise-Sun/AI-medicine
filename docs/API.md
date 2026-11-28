@@ -24,7 +24,7 @@
 {
   "status": "ok",
   "service": "AI+医学双模态辅助分析平台 API",
-  "version": "2.0.0-round2",
+  "version": "2.0.0-round3",
   "time_utc": "2026-11-28T02:11:14+00:00",
   "modules": {
     "eeg": { "ready": true, "n_samples": 5, "message": null },
@@ -118,6 +118,7 @@
 |---|---|---|
 | HTTP 422 | — | 请求体缺少必填字段 |
 | 模块结果 | `INTERNAL_ERROR` | 模块内部异常（已隔离，不影响另一模块） |
+| 模块结果 | `TIMEOUT` | 模块超过时间预算（EEG 120 s / 语音 300 s），立即返回超时状态、不再等待该模块，不影响另一模块；前端提示「分析超时」 |
 
 ## 6. 本地启动
 

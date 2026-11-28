@@ -149,4 +149,24 @@ describe('AnalysisView（样本选择页）', () => {
       voice_sample_id: 'VOICE-02',
     })
   })
+
+  it('重复点击只发起一次分析请求', async () => {
+    mocks.getSamples.mockResolvedValue({ eeg: EEG_SAMPLES, voice: VOICE_NOT_READY })
+    let resolveAnalyze
+    mocks.analyze.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveAnalyze = resolve
+        }),
+    )
+    const { wrapper } = await mountAnalysis()
+    const button = wrapper.find('[data-test="analyze-button"]')
+    await button.trigger('click')
+    await button.trigger('click')
+    await button.trigger('click')
+    expect(mocks.analyze).toHaveBeenCalledTimes(1)
+
+    resolveAnalyze({ overall_status: 'partial', eeg: {}, voice: {} })
+    await flushPromises()
+  })
 })

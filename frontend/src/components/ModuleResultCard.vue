@@ -125,6 +125,9 @@ const failedDetail = computed(() => {
   if (props.moduleType === 'voice' && err.code === 'MODEL_MISSING') {
     return '缺少已训练模型与演示音频，本次不展示语音结果。'
   }
+  if (err.code === 'TIMEOUT') {
+    return '该模块分析超时，已停止等待；另一模块结果不受影响。'
+  }
   return '请重新选择样本或稍后重试。'
 })
 </script>

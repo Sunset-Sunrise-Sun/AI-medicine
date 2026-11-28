@@ -50,20 +50,15 @@
 
 ### 2.2 实际受试者数量与标签（以实际下载为准，未硬编码）
 
-- `participants.tsv`：**64** 个 ID —— `sub-HS*` 30 个、`sub-MDDS*` 34 个。
-- 档案标签来自受试者目录命名：`sub-HS*` → `archive_HC`，`sub-MDDS*` → `archive_MDD`（**数据集档案标签，不是临床诊断**）。
+- `participants.tsv`：**64** 个 participant ID，按命名前缀分为两组（健康对照 30 个、MDD 档案 34 个）。
+- 档案标签来自 participant ID 的命名前缀（健康对照组 → `archive_HC`，MDD 组 → `archive_MDD`；**数据集档案标签，不是临床诊断**）。公开报告不保留具体受试者编号及其与演示样本的映射。
 - 有闭眼静息态记录者：**58** 名。
-- **6 名无 EC 记录**（记录缺失，非删除）：`sub-HS12`、`sub-HS18`、`sub-MDDS4`、`sub-MDDS8`、`sub-MDDS12`、`sub-MDDS16`。
+- **6 名无 EC 记录**（记录缺失，非删除；公开报告只保留人数，不保留具体编号）。
 - 本项目实际可用：**56 名**（`archive_MDD` 29 / `archive_HC` 27），与论文报告的 53 名不同 —— 因为去重/质控策略不同，本报告以本项目实际审计为准，不引用论文数字冒充结果。
 
 ### 2.3 重复记录核查
 
-按文件 SHA-1 全量比对，发现 **2 组完全相同的记录**：
-
-| 重复组 | 处理 |
-|---|---|
-| `sub-HS27` = `sub-HS30`（sha1 `8cb05f82…`） | 保留 `sub-HS27`，排除 `sub-HS30` |
-| `sub-MDDS33` = `sub-MDDS34`（sha1 `54c6daaf…`） | 保留 `sub-MDDS33`，排除 `sub-MDDS34` |
+按文件 SHA-1 全量比对，发现 **2 组完全相同的记录**。处理方式：每组保留 1 条、排除 1 条，共排除 **2 条**重复记录。具体受试者编号与文件哈希仅保存在本地审计文件，公开报告不保留。
 
 另做了「同文件大小 + 同通道数 + 同时长」的近似重复分组检查：这些组（如全部 300 s、22 通道文件）字节内容不同（sha1 不同），判定为**同批次正常记录而非重复**，不排除。
 
@@ -74,7 +69,7 @@
 - NEMAR `README.md` 介绍段写「**34 participants (19 healthy controls and 15 MDD patients)**」；
 - 同一 README 的自动报告写 **64 participants**；
 - `participants.tsv` 实际为 **64 个 ID**；
-- 同一 README 明确写「**One participant (MDD S15) had two separate recording sessions, resulting in duplicate recordings**」；
+- 同一 README 明确写「**One MDD participant had two separate recording sessions, resulting in duplicate recordings.**」；
 - 2026 年专项审查论文去重质控后为 **53 名**（27 MDD / 26 HC）。
 
 本项目只做了**可证明的字节级去重**（2 组完全相同文件），得到 56 个 ID。额外做了特征相似度筛查（`scripts/eeg/subject_uniqueness_check.py`，阈值 r≥0.95）：出现 3 个相关簇，但**每个簇都混合了 archive_HC 与 archive_MDD**，说明特征相似度反映的是 EEG 共同 1/f 频谱形状，**不能作为同一自然人的证据**。因此不据此剔除，而作为残余风险记录。
@@ -214,17 +209,17 @@
 2. 按内部受试者 ID 升序，取前 3 名 `archive_MDD`、前 2 名 `archive_HC`；
 3. 不因预测对错替换或重排任何样本。
 
-| 样本 | 内部受试者 | 档案标签 | 预测 | 分数（logit） | 正确 |
-|---|---|---|---|---|---|
-| EEG-01 | sub-MDDS13 | archive_MDD | archive_MDD | +0.571 | ✅ |
-| EEG-02 | sub-MDDS15 | archive_MDD | archive_MDD | +1.548 | ✅ |
-| EEG-03 | sub-MDDS19 | archive_MDD | archive_MDD | +1.133 | ✅ |
-| EEG-04 | sub-HS11 | archive_HC | archive_MDD | +1.109 | ❌ |
-| EEG-05 | sub-HS16 | archive_HC | archive_MDD | +1.174 | ❌ |
+| 样本 | 档案标签 | 预测 | 分数（logit） | 正确 |
+|---|---|---|---|---|
+| EEG-01 | archive_MDD | archive_MDD | +0.571 | ✅ |
+| EEG-02 | archive_MDD | archive_MDD | +1.548 | ✅ |
+| EEG-03 | archive_MDD | archive_MDD | +1.133 | ✅ |
+| EEG-04 | archive_HC | archive_MDD | +1.109 | ❌ |
+| EEG-05 | archive_HC | archive_MDD | +1.174 | ❌ |
 
 - 5 份来自 **5 名不同受试者**，覆盖两类档案标签，全部在独立测试集内。
 - 真实推理结果 **3 正确 / 2 错误**，两份 HC 被误判为 MDD，**如实保留，未替换**。
-- 内部映射 `data/eeg/demo/demo_index.json`（含受试者 ID 与真实标签）仅本地保存；前端只暴露 `EEG 样本 01`–`05`。
+- 公开报告不包含 EEG 演示编号（EEG-01..05）与真实受试者编号之间的映射；内部映射（含受试者编号与真实标签）仅保存在本地 `data/eeg/demo/demo_index.json`，不提交公开仓库。前端只暴露 `EEG 样本 01`–`05`。
 - 每份样本经 `python -m scripts.eeg.predict_one --sample EEG-0X` 可复现同一结果。
 
 ---

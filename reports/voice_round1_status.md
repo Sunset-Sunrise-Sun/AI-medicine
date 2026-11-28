@@ -68,13 +68,13 @@ python -c "import androids_screen_v2 as v2, voice_screen; q=v2.quality(p); f=voi
 # → quality={'duration_s': 6.0, 'rms': 0.2154, 'peak': 0.3992, 'warnings': []}
 # → n_features=21, feature0_duration=6.0, nonfinite=0
 
-# 模型/数据/录音全机排查
-Get-ChildItem D:\医+AI -Recurse -Include *.pkl,*.pickle,*.joblib       # 0
-Get-ChildItem D:\医+AI -Recurse -Include *.wav                          # 0
-Get-ChildItem D:\ -Directory -Recurse -Filter "*Androids*" -Depth 5     # 仅本轮 _external 副本
-Get-ChildItem D:\ -File -Recurse -Filter "fold-lists.csv" -Depth 6      # 0
-Get-ChildItem D:\ -Directory -Recurse -Filter "Reading-Task" -Depth 6   # 0
-Test-Path F:\                                                           # False
+# 模型/数据/录音排查（在仓库根目录与用户目录执行只读搜索；使用通用变量）
+Get-ChildItem $PROJECT_ROOT -Recurse -Include *.pkl,*.pickle,*.joblib   # 0
+Get-ChildItem $PROJECT_ROOT -Recurse -Include *.wav                      # 0
+Get-ChildItem $HOME -Directory -Recurse -Filter "*Androids*" -Depth 5    # 仅本项目只读副本
+Get-ChildItem $HOME -File -Recurse -Filter "fold-lists.csv" -Depth 6     # 0
+Get-ChildItem $HOME -Directory -Recurse -Filter "Reading-Task" -Depth 6  # 0
+# 上游 README 示例数据盘：本机不存在该示例盘
 ```
 
 适配器与脚本（本项目根目录执行）：
