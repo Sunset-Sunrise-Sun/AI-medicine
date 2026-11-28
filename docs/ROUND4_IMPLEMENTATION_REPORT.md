@@ -152,7 +152,7 @@ ZIP 内 5 个 WAV + `样本标签.txt`。解压到本地（Git 忽略），逐�
 ## 11. Git 状态
 
 - 分支：`feat/round4-voice-integration`（基于 `7631eef`）
-- 实现提交：`__IMPLEMENTATION_SHA__`
+- 实现提交：`431f43f4b523357770647a892f1b6b10cf942903`
 - 本轮未创建/合并 PR；未修改 `main` 与现有 Draft PR #2。
 - 未提交模型、WAV、ZIP、内部映射或生成 PDF。
 
