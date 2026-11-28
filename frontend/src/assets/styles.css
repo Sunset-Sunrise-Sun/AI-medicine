@@ -1090,3 +1090,126 @@ h3 {
     height: 42mm !important;
   }
 }
+
+/* ------------------------------------------------------ Round 7 card layout */
+body {
+  background: #f1f4f8;
+}
+
+.report-section.report-card {
+  background: #ffffff;
+  border: 1px solid #dce4ee;
+  border-radius: 14px;
+  padding: 24px;
+  margin: 0 0 22px;
+}
+
+.report-section.report-card:first-of-type {
+  border-top: 1px solid #dce4ee;
+  padding-top: 24px;
+}
+
+.report-section.report-card h2 {
+  border-bottom: 1px solid #eef2f7;
+  padding-bottom: 10px;
+  margin-bottom: 16px;
+}
+
+.sub-card {
+  background: #f7f9fc;
+  border: 1px solid #e3eaf3;
+  border-radius: 10px;
+  padding: 16px;
+}
+
+.result-subcard {
+  padding: 16px 18px;
+}
+
+.observation-subcard {
+  margin-top: 12px;
+}
+
+.pairing-warning.sub-note {
+  margin-top: 14px;
+  border-radius: 8px;
+}
+
+.contributions-grid .contribution-box {
+  background: #f7f9fc;
+  border: 1px solid #e3eaf3;
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+
+.meta-group {
+  margin-top: 12px;
+  padding: 12px 16px;
+}
+
+.chart-group {
+  background: #f7f9fc;
+  border: 1px solid #e3eaf3;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin-top: 14px;
+}
+
+.chart-group:first-of-type {
+  border-top: 1px solid #e3eaf3;
+  padding-top: 14px;
+  margin-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .report-section.report-card {
+    padding: 16px;
+    border-radius: 12px;
+    margin-bottom: 16px;
+  }
+
+  .sub-card {
+    padding: 12px;
+  }
+
+  .summary-cards {
+    gap: 14px;
+  }
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+
+  .report-section.report-card {
+    background: #ffffff !important;
+    border: 1px solid #dce4ee !important;
+    border-radius: 10px !important;
+    padding: 5mm 6mm !important;
+    margin: 0 0 6mm !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .report-section.report-card:first-of-type {
+    border-top: 1px solid #dce4ee !important;
+    padding-top: 5mm !important;
+  }
+
+  .sub-card,
+  .contributions-grid .contribution-box,
+  .chart-group,
+  .meta-group,
+  .pairing-warning.sub-note {
+    background: #f7f9fc !important;
+    border: 1px solid #e3eaf3 !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

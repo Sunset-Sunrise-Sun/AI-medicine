@@ -31,26 +31,32 @@
     </p>
 
     <!-- 01 本次分析结论 -->
-    <section class="report-section" data-test="section-summary">
+    <section class="report-section report-card" data-test="section-summary">
       <h2><span class="section-number">01</span>本次分析结论</h2>
       <div class="summary-cards">
-        <ModuleResultCard title="语音模块" module-type="voice" :result="result.voice" />
-        <ModuleResultCard title="EEG 模块" module-type="eeg" :result="result.eeg" />
+        <div class="sub-card result-subcard">
+          <ModuleResultCard title="语音模块" module-type="voice" :result="result.voice" />
+        </div>
+        <div class="sub-card result-subcard">
+          <ModuleResultCard title="EEG 模块" module-type="eeg" :result="result.eeg" />
+        </div>
       </div>
       <p class="analysis-lead">{{ conclusionText }}</p>
-      <ul v-if="observations.length" class="observation-list" data-test="analysis-observations">
-        <li v-for="(item, index) in observations.slice(0, 3)" :key="index">
-          <strong>{{ item.category }}：</strong>{{ item.text }}
-        </li>
-      </ul>
-      <p class="pairing-warning" data-test="pairing-warning">
+      <div v-if="observations.length" class="sub-card observation-subcard">
+        <ul class="observation-list" data-test="analysis-observations">
+          <li v-for="(item, index) in observations.slice(0, 3)" :key="index">
+            <strong>{{ item.category }}：</strong>{{ item.text }}
+          </li>
+        </ul>
+      </div>
+      <p class="pairing-warning sub-note" data-test="pairing-warning">
         假设性双模态配对：两份样本没有真实受试者配对关系，不代表同一真实受试者。
         两个模型结果独立呈现，不生成疾病概率、联合概率或临床诊断结论。
       </p>
     </section>
 
     <!-- 02 语音模型分析 -->
-    <section class="report-section" data-test="section-voice-analysis">
+    <section class="report-section report-card" data-test="section-voice-analysis">
       <h2><span class="section-number">02</span>语音模型分析</h2>
       <template v-if="voiceSuccess">
         <div class="analysis-headline">
@@ -73,10 +79,11 @@
           />
         </div>
         <p v-else class="note">本次未能计算语音特征贡献：{{ voiceExplanationNote }}</p>
-        <p class="note" data-test="voice-deviation">
-          训练集相对偏离：{{ voiceDeviationText }}。
-        </p>
-        <details class="term-hint" data-test="voice-details">
+        <div class="sub-card meta-group">
+          <p class="note" data-test="voice-deviation">
+            训练集相对偏离：{{ voiceDeviationText }}。
+          </p>
+          <details class="term-hint" data-test="voice-details">
           <summary>特征说明与计算方式</summary>
           <dl>
             <dt>MFCC（均值 / 标准差）</dt>
@@ -92,6 +99,7 @@
           </dl>
           <p class="note">以上均为语音统计量，不赋予医学含义；贡献只说明模型如何加权，不是临床证据。</p>
         </details>
+        </div>
       </template>
       <p v-else class="note" data-test="voice-analysis-unavailable">
         语音模块本次未完成：{{ result.voice?.error?.message || '语音模块暂未就绪' }}。
@@ -100,7 +108,7 @@
     </section>
 
     <!-- 03 EEG 模型分析 -->
-    <section class="report-section" data-test="section-eeg-analysis">
+    <section class="report-section report-card" data-test="section-eeg-analysis">
       <h2><span class="section-number">03</span>EEG 模型分析</h2>
       <template v-if="eegSuccess">
         <div class="analysis-headline">
@@ -123,18 +131,20 @@
           />
         </div>
         <p v-else class="note">本次未能计算 EEG 特征贡献：{{ eegExplanationNote }}</p>
-        <div v-if="bandContributionEntries.length" class="band-chips" data-test="eeg-band-contributions">
-          <span v-for="[band, value] in bandContributionEntries" :key="band" class="band-chip">
-            {{ band }}<em :class="value >= 0 ? 'contribution-positive' : 'contribution-negative'">{{ formatSigned(value) }}</em>
-          </span>
+        <div class="sub-card meta-group">
+          <div v-if="bandContributionEntries.length" class="band-chips" data-test="eeg-band-contributions">
+            <span v-for="[band, value] in bandContributionEntries" :key="band" class="band-chip">
+              {{ band }}<em :class="value >= 0 ? 'contribution-positive' : 'contribution-negative'">{{ formatSigned(value) }}</em>
+            </span>
+          </div>
+          <p class="note" data-test="eeg-quality">
+            EEG 信号质量：{{ eegQualityText }}。
+          </p>
+          <p class="note" data-test="eeg-duration">
+            原始记录时长：{{ eegRecordDuration }}；模型分析范围：完整记录的 {{ eegEpochText }}；
+            波形展示窗口：前 {{ windowSeconds }} 秒（仅展示，不改变模型输入）。
+          </p>
         </div>
-        <p class="note" data-test="eeg-quality">
-          EEG 信号质量：{{ eegQualityText }}。
-        </p>
-        <p class="note" data-test="eeg-duration">
-          原始记录时长：{{ eegRecordDuration }}；模型分析范围：完整记录的 {{ eegEpochText }}；
-          波形展示窗口：前 {{ windowSeconds }} 秒（仅展示，不改变模型输入）。
-        </p>
         <details class="term-hint" data-test="eeg-details">
           <summary>导联、频段与输入说明</summary>
           <dl>
@@ -157,7 +167,7 @@
     </section>
 
     <!-- 04 信号可视化 -->
-    <section class="report-section" data-test="section-visualization">
+    <section class="report-section report-card" data-test="section-visualization">
       <h2><span class="section-number">04</span>信号可视化</h2>
       <p class="note">图表按模态分组，可展开/收起；PDF 导出时自动完整呈现。</p>
 
@@ -225,7 +235,7 @@
     </section>
 
     <!-- 05 研究方法与局限 -->
-    <section class="report-section" data-test="section-limitations">
+    <section class="report-section report-card" data-test="section-limitations">
       <h2><span class="section-number">05</span>研究方法与局限</h2>
       <dl class="method-list">
         <dt>数据来源与标签空间</dt>
