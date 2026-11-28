@@ -102,7 +102,7 @@ D1 CLI 冒烟：`python scripts/voice/check_round1.py --androids-repo data/exter
 
 | 项目 | 值 |
 |---|---|
-| 本轮整改提交 | `__MICROFIX_SHA__` |
+| 本轮整改提交 | `3162609da8070456dddbca4d37aeb32671c1f5ed` |
 | 本报告提交 | 随后一个提交（最终 HEAD 以远程分支为准） |
 | 远程分支 | `origin/fix/round4-p2-remediation`（普通推送，无 force） |
 | 新 PR | 未创建 |
