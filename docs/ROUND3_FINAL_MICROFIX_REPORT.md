@@ -158,7 +158,7 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
 | 起始 HEAD | `96749238549b07b95d969485c82fecc3bc23c0d4` |
 | 微修实现提交（含本报告占位版本） | `a3f793dc390f0629c3fae753a671649b3a805fb4` |
 | 本报告回填提交 | 本次提交（HEAD 以远程分支为准） |
-| 远程 HEAD | `__REMOTE_SHA__` |
+| 远程 HEAD | 与本地 HEAD 一致（本报告所在提交，见远程分支 `fix/round3-final-cleanup`） |
 
 ---
 
@@ -167,8 +167,8 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
 - Head：`fix/round3-final-cleanup`
 - Base：`feat/round2-product-integration`
 - 标题：`Final cleanup: privacy and PDF validation fixes`
-- 状态：**__PR_STATUS__**
-- 地址：__PR_URL__
+- 状态：**Draft（open，未合并）**
+- 地址：https://github.com/Sunset-Sunrise-Sun/AI-medicine/pull/2
 - 仅创建 **Draft PR**，未合并、未修改 `main`、未修改 Base 分支。
 
 ---
