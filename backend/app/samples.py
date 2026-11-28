@@ -1,12 +1,12 @@
-"""Sample registries and module readiness for the Round 2 API.
+"""Sample registries and module readiness for the local API.
 
 EEG samples are the five real Round 1 demo samples (``data/eeg/demo/demo_index.json``
 via ``src.eeg.predict``).  Only the public fields are exposed: no internal subject
 ID and no archive label.
 
-Voice samples are optional drop-in resources.  The member's WAV recordings and
-the trained pickle have not been delivered, so this module reports "not ready"
-and never fabricates samples.  When the files arrive, dropping
+Voice samples are optional drop-in resources (real WAVs + the trained pickle are
+kept locally and git-ignored).  When they are absent — for example on a fresh
+clone — this module reports "not ready" and never fabricates samples.  Dropping
 ``data/voice/samples_manifest.json`` + the WAVs under ``data/voice/`` makes the
 voice module become ready without code changes.
 """

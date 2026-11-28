@@ -532,7 +532,7 @@ def predict_wav(
             message=(
                 "未找到已训练的 Androids V2 模型文件（期望 models/voice/"
                 "androids_model_v2.pkl，可用环境变量 VOICE_MODEL_PATH 指定）。"
-                "组员未交付模型，单 WAV 推理被阻塞。"
+                "未找到组员模型文件，单 WAV 推理被阻塞。"
             ),
             source_note=SOURCE_NOTE,
         )

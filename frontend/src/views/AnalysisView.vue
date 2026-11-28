@@ -22,7 +22,7 @@
         <div v-if="!voice.ready" class="module-unavailable" data-test="voice-unavailable">
           <strong>语音模块暂未就绪</strong>
           <p>
-            语音模型与演示音频尚未交付。本次将仅完成 EEG 部分分析，
+            语音模块暂未就绪（模型或演示音频不可用）。本次将仅完成 EEG 部分分析，
             并在报告中明确标记为「部分分析」。
           </p>
         </div>

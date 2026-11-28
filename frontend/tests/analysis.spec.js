@@ -87,6 +87,9 @@ describe('AnalysisView（样本选择页）', () => {
 
     expect(text).toContain('语音模块暂未就绪')
     expect(text).toContain('部分分析')
+    // P2-4: not-ready copy must not claim the voice resources are "not delivered".
+    expect(text).toContain('模型或演示音频不可用')
+    expect(text).not.toContain('尚未交付')
     expect(wrapper.findAll('[data-test="voice-unavailable"]')).toHaveLength(1)
     // 不出现任何虚构语音样本卡片
     expect(wrapper.findAll('[data-test="eeg-samples"] .sample-card')).toHaveLength(5)

@@ -47,9 +47,11 @@ _PUBLIC_CONTRACT_FIELDS = (
 )
 
 #: Absolute Windows / POSIX paths that must never reach the browser.
-#: Kept deliberately narrow so dataset URLs such as https://... are preserved.
+#: The Windows branch requires the drive letter not to be preceded by a letter
+#: or digit, so URL schemes such as ``https://...`` are preserved (the ``s:``
+#: inside "https:" must not be mistaken for a drive letter).
 _ABS_PATH_RE = re.compile(
-    r"[A-Za-z]:[\\/][^\s\"'<>]*"
+    r"(?<![A-Za-z0-9])[A-Za-z]:[\\/][^\s\"'<>]*"
     r"|(?<![:/\w])/(?:home|Users|tmp|var|opt|root|usr|mnt|Volumes|private)/[^\s\"'<>]*"
 )
 

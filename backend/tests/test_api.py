@@ -144,6 +144,11 @@ def _assert_voice_success_contract(voice: dict) -> None:
     assert isinstance(voice["model_score"], float)
     assert 0.0 <= voice["model_score"] <= 100.0
     assert "不是患病概率" in voice["score_description"]
+    note = voice["source_note"]
+    assert "https://github.com/66lenomee66/-" in note, (
+        "source URL must survive the absolute-path filter"
+    )
+    assert services._ABS_PATH_RE.search(note) is None, "source_note must not contain local paths"
     quality = voice["quality"]
     for key in ("duration_sec", "sample_rate", "rms_dbfs", "clipping_ratio", "notes"):
         assert key in quality, f"voice quality missing contract key {key}"
@@ -281,6 +286,20 @@ def test_failed_module_does_not_override_the_other(monkeypatch):
     assert result["eeg"]["status"] == "failed"
     assert result["voice"]["status"] == "success"
     assert result["voice"]["predicted_label"] == "PT"
+
+
+def test_public_filter_preserves_urls_and_strips_paths():
+    result = _failure("voice", "VOICE-01")
+    result["source_note"] = (
+        "组员仓库 https://github.com/66lenomee66/- 与本地路径 "
+        "C:\\Users\\demo\\model.pkl 以及 /home/demo/model.pkl"
+    )
+    public = services.to_public_result(result)
+    note = public["source_note"]
+    assert "https://github.com/66lenomee66/-" in note
+    assert "\\Users\\demo" not in note
+    assert "/home/demo" not in note
+    assert services._ABS_PATH_RE.search(note) is None
 
 
 def test_contract_guard_rejects_fabricated_result():

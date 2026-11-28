@@ -1,4 +1,4 @@
-"""Local filesystem settings for the Round 2 backend.
+"""Local filesystem settings for the backend.
 
 Everything is local: no database, no Docker, no cloud, no environment service.
 The real EEG files and model weights stay under ``data/`` and ``models/`` which
@@ -14,7 +14,7 @@ from backend.app import REPO_ROOT
 #: Built Vue application (served by FastAPI when present).
 FRONTEND_DIST: Path = REPO_ROOT / "frontend" / "dist"
 
-#: Optional voice sample drop-in directory + manifest (resources not delivered yet).
+#: Voice sample directory + manifest (optional drop-in; delivered locally, git-ignored).
 VOICE_DATA_DIR: Path = REPO_ROOT / "data" / "voice"
 VOICE_MANIFEST: Path = VOICE_DATA_DIR / "samples_manifest.json"
 
@@ -26,4 +26,4 @@ DEV_ORIGINS = [
 
 API_PREFIX = "/api"
 SERVICE_NAME = "AI+医学双模态辅助分析平台 API"
-SERVICE_VERSION = "2.0.0-round3"
+SERVICE_VERSION = "2.0.0-round4"
