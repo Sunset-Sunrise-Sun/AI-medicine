@@ -1,0 +1,242 @@
+"""Backend API tests for Round 2.
+
+Run from the repository root::
+
+    python -m pytest backend/tests -v
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from backend.app import services
+from backend.app.main import app
+
+client = TestClient(app)
+
+#: Round 1 regression baseline: exact decision scores saved in
+#: data/eeg/demo/demo_index.json. These are *reference values*, used only to
+#: assert the Round 2 backend reuses the Round 1 model unchanged.
+ROUND1_REFERENCE_SCORES = {
+    "EEG-01": 0.5710275309922389,
+    "EEG-02": 1.5484711305563617,
+    "EEG-03": 1.1332645307912406,
+    "EEG-04": 1.109411436108415,
+    "EEG-05": 1.1741746878652286,
+}
+
+FORBIDDEN_LEAK_PATTERNS = (
+    r"[A-Za-z]:\\",
+    r"D:\\医",
+    r"sub-MDDS",
+    r"sub-HS",
+    r"internal_subject_id",
+    r"archive_label_of_record",
+)
+
+
+def _assert_no_leak(payload: object) -> None:
+    text = json.dumps(payload, ensure_ascii=False)
+    for pattern in FORBIDDEN_LEAK_PATTERNS:
+        assert re.search(pattern, text) is None, f"response leaks {pattern!r}"
+
+
+# ------------------------------------------------------------------ health
+def test_health_ok():
+    resp = client.get("/api/health")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["status"] == "ok"
+    assert body["version"].startswith("2.")
+    assert body["modules"]["eeg"]["ready"] is True
+    assert body["modules"]["eeg"]["n_samples"] == 5
+    _assert_no_leak(body)
+
+
+# ----------------------------------------------------------------- samples
+def test_samples_eeg_five_public_entries():
+    resp = client.get("/api/samples")
+    assert resp.status_code == 200
+    body = resp.json()
+    eeg = body["eeg"]
+    assert eeg["ready"] is True
+    assert eeg["status"] == "ready"
+    ids = [s["sample_id"] for s in eeg["samples"]]
+    assert ids == ["EEG-01", "EEG-02", "EEG-03", "EEG-04", "EEG-05"]
+    for item in eeg["samples"]:
+        assert item["display_name"].startswith("EEG 样本")
+        assert set(item) == {"sample_id", "display_name", "description"}
+    _assert_no_leak(body)
+
+
+def test_samples_voice_not_ready_has_no_fake_samples():
+    body = client.get("/api/samples").json()
+    voice = body["voice"]
+    assert voice["ready"] is False
+    assert voice["status"] == "not_ready"
+    assert voice["message"] == "语音模块暂未就绪"
+    assert voice["samples"] == []
+    _assert_no_leak(body)
+
+
+# ----------------------------------------------------------------- analyze
+@pytest.mark.parametrize("sample_id", sorted(ROUND1_REFERENCE_SCORES))
+def test_analyze_eeg_real_inference_matches_round1(sample_id: str):
+    resp = client.post("/api/analyze", json={"eeg_sample_id": sample_id})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["overall_status"] == "partial", "voice missing => partial result"
+    eeg = body["eeg"]
+    assert eeg["status"] == "success"
+    assert eeg["module"] == "eeg"
+    assert eeg["predicted_label"] in {"archive_MDD", "archive_HC"}
+    # exact regression against the Round 1 saved decision score
+    assert eeg["model_score"] == pytest.approx(
+        ROUND1_REFERENCE_SCORES[sample_id], abs=1e-9
+    )
+    assert eeg["model_score"] != 0
+    viz = eeg["visualization"]
+    assert len(viz["waveform"]["channel_order"]) == 19
+    assert len(viz["waveform"]["times_sec"]) == 256
+    assert set(viz["band_powers"]["bands"]) == {"delta", "theta", "alpha", "beta"}
+    assert len(viz["band_powers"]["channel_order"]) == 19
+    assert eeg["quality"]["n_scalp_channels_used"] == 19
+    assert "不是患病概率" in eeg["score_description"] or "不是" in eeg["score_description"]
+    # no fabricated success shape leaks
+    _assert_no_leak(body)
+
+
+def test_analyze_voice_not_ready_returns_contract_failure():
+    body = client.post("/api/analyze", json={"eeg_sample_id": "EEG-01"}).json()
+    voice = body["voice"]
+    assert voice["status"] == "failed"
+    assert voice["error"]["code"] == "MODEL_MISSING"
+    assert voice["predicted_label"] is None
+    assert voice["model_score"] is None
+    assert "暂未就绪" in voice["error"]["message"]
+
+
+def test_analyze_unknown_eeg_sample_fails_without_crashing():
+    resp = client.post("/api/analyze", json={"eeg_sample_id": "EEG-99"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["eeg"]["status"] == "failed"
+    assert body["eeg"]["error"]["code"] == "SAMPLE_NOT_FOUND"
+    assert body["overall_status"] == "failed"
+    assert body["voice"]["status"] == "failed"
+
+
+def test_analyze_rejects_missing_eeg_id():
+    resp = client.post("/api/analyze", json={})
+    assert resp.status_code == 422
+
+
+# ------------------------------------------------- orchestration unit tests
+def _success(module: str, sample_id: str, delay: float) -> dict:
+    time.sleep(delay)
+    base = {
+        "module": module,
+        "status": "success",
+        "sample_id": sample_id,
+        "predicted_label": "archive_MDD" if module == "eeg" else "PT",
+        "model_score": 1.0,
+        "score_description": "测试用模型分数，不是患病概率。",
+        "quality": {"status": "ok"},
+        "visualization": (
+            {"waveform": {}, "band_powers": {}}
+            if module == "eeg"
+            else {"waveform": {}, "spectrogram": {}}
+        ),
+        "source_note": "unit-test stub",
+    }
+    return base
+
+
+def _failure(module: str, sample_id: str) -> dict:
+    return {
+        "module": module,
+        "status": "failed",
+        "sample_id": sample_id,
+        "predicted_label": None,
+        "model_score": None,
+        "score_description": "",
+        "quality": {},
+        "visualization": {},
+        "source_note": "unit-test stub",
+        "error": {"code": "MODEL_MISSING", "message": "stub failure"},
+    }
+
+
+def _force_voice_ready(monkeypatch, sample_ids=("VOICE-01",)):
+    monkeypatch.setattr(services, "voice_status", lambda: {"ready": True, "n_samples": 1})
+    monkeypatch.setattr(
+        services,
+        "voice_samples",
+        lambda: [{"sample_id": s, "display_name": s, "description": ""} for s in sample_ids],
+    )
+    return sample_ids[0]
+
+
+def test_both_modules_run_in_parallel(monkeypatch):
+    _force_voice_ready(monkeypatch)
+    started = time.perf_counter()
+    result = services.analyze(
+        "EEG-01",
+        None,
+        eeg_runner=lambda sid: _success("eeg", sid, 0.30),
+        voice_runner=lambda sid: _success("voice", sid, 0.30),
+    )
+    elapsed = time.perf_counter() - started
+    assert result["overall_status"] == "complete"
+    assert result["eeg"]["status"] == "success"
+    assert result["voice"]["status"] == "success"
+    # serial would be >= 0.60s; parallel must stay clearly below that
+    assert elapsed < 0.55, f"modules did not run concurrently ({elapsed:.3f}s)"
+
+
+def test_failed_module_does_not_override_the_other(monkeypatch):
+    _force_voice_ready(monkeypatch)
+    result = services.analyze(
+        "EEG-01",
+        None,
+        eeg_runner=lambda sid: _failure("eeg", sid),
+        voice_runner=lambda sid: _success("voice", sid, 0.0),
+    )
+    assert result["overall_status"] == "partial"
+    assert result["eeg"]["status"] == "failed"
+    assert result["voice"]["status"] == "success"
+    assert result["voice"]["predicted_label"] == "PT"
+
+
+def test_contract_guard_rejects_fabricated_result():
+    bad = _failure("voice", "VOICE-01")
+    bad["predicted_label"] = "PT"  # illegal on failure
+    with pytest.raises(services.ContractViolation):
+        services.to_public_result(bad)
+
+
+def test_public_filter_drops_internal_fields_and_paths():
+    result = {
+        "module": "eeg",
+        "status": "failed",
+        "sample_id": "EEG-01",
+        "predicted_label": None,
+        "model_score": None,
+        "score_description": "",
+        "quality": {},
+        "visualization": {},
+        "source_note": "模型路径 D:\\secret\\model.joblib 缺失",
+        "internal_subject_id": "sub-MDDS13",
+        "archive_label_of_record": "archive_MDD",
+        "error": {"code": "MODEL_MISSING", "message": "见 D:\\secret\\model.joblib"},
+    }
+    public = services.to_public_result(result)
+    assert "internal_subject_id" not in public
+    assert "archive_label_of_record" not in public
+    assert "D:\\" not in json.dumps(public, ensure_ascii=False)
+    assert public["error"]["code"] == "MODEL_MISSING"

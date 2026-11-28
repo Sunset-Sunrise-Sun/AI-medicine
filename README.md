@@ -25,8 +25,21 @@
 | [数据与模型规范](docs/DATA_AND_MODEL_SPEC.md) | 语音项目接入、NEMAR 数据、训练与解释边界 |
 | [开发计划](docs/DEVELOPMENT_PLAN.md) | 三轮正式开发、分工、依赖与交付顺序 |
 | [验收标准与风险](docs/ACCEPTANCE_AND_RISKS.md) | 功能验收、数据质量、隐私与交付风险 |
+| [Round 1 实施报告](docs/ROUND1_REPORT.md) | EEG 数据/训练/指标/混杂审查与语音接入状态 |
+| [Round 2 实施报告](docs/ROUND2_IMPLEMENTATION_REPORT.md) | 前后端集成、真实推理结果、测试与启动方式 |
+| [本地 API 文档](docs/API.md) | FastAPI 接口、示例响应、错误码 |
+| [统一接口契约](docs/INTERFACE_CONTRACT.md) | 两个模型的统一输出字段定义 |
+| [语音模块状态](docs/VOICE_MODULE_STATUS.md) | 语音资源缺失说明与交付清单 |
 
 ## 当前状态
+
+**Round 2（前后端集成）已完成核心产品链路。结论 PARTIAL PASS：EEG 真实推理已贯穿前后端；语音模块因资源未交付，按契约返回未就绪，整体报告标记为「部分分析」。**
+
+- 后端：FastAPI（`backend/`），`GET /api/health`、`GET /api/samples`、`POST /api/analyze`；两个模块独立、双模块就绪时并行；返回前过滤内部字段与本地路径，并用 `src/common/contract.py` 校验契约。
+- 前端：Vue 3 + Vite（`frontend/`），仅三个页面（首页 / 样本选择 / 综合报告）；报告严格按固定顺序展示综合摘要、语音波形、语音频谱、EEG 19 导联波形、EEG 四频段功率五项内容；语音未就绪时显示简洁未就绪状态，不使用假图或假分数。
+- 真实推理：五份 EEG 样本（EEG-01..05）经后端返回的决策分数与 Round 1 保存值逐位一致。
+- 语音：保留 `src/voice/adapter.py`，未修改组员算法；缺少模型/音频时返回 `status="failed"` + `MODEL_MISSING`，不生成语音预测，也不阻塞 EEG。
+- 本地启动：`start_local.bat`（一键构建前端并启动 `http://127.0.0.1:8000`），无需数据库 / Docker / 云服务。
 
 **Round 1（数据与模型真实运行）已完成，结论 PARTIAL PASS。** 详见 [Round 1 实施报告](docs/ROUND1_REPORT.md)、[统一接口契约](docs/INTERFACE_CONTRACT.md)、[语音模块状态](docs/VOICE_MODULE_STATUS.md)。
 
@@ -40,6 +53,35 @@
 1. 语音同学提供可运行的 Androids V2 模型文件或可复现训练所需的本地数据、代码和运行说明，并提供 5 份合规的 WAV 演示样本。
 2. EEG 数据按官方 NEMAR 来源下载、核对版本和许可、完成受试者去重及采集元数据审查。
 3. 两个模型都能在本地独立完成单样本推理，再进入前后端集成。
+
+### Round 2 本地启动（产品原型，Windows）
+
+```bat
+:: 一次性：安装依赖并构建前端
+python -m pip install -r requirements.txt
+scripts\build_frontend.bat
+
+:: 一键启动（构建检查 + 启动，浏览器打开 http://127.0.0.1:8000）
+start_local.bat
+
+:: 或手动启动后端（若已构建前端，FastAPI 同时提供页面与 API）
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+开发模式（前端热更新，`/api` 由 Vite 代理到 8000）：
+
+```bat
+cd frontend
+npm install
+npm run dev        :: 打开 http://127.0.0.1:5173
+```
+
+测试：
+
+```bat
+python -m pytest backend/tests -v
+cd frontend && npm test
+```
 
 ### Round 1 本地运行方式
 

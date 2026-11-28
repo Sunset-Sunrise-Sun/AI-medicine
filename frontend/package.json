@@ -1,0 +1,24 @@
+{
+  "name": "ai-medicine-frontend",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "description": "AI+医学双模态辅助分析平台 — Round 2 前端（三个页面，五项固定可视化）",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^5.2.1",
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^25.0.1",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  }
+}

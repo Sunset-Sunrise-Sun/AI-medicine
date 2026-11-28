@@ -1,0 +1,222 @@
+"""Analysis orchestration: real EEG inference + real voice inference.
+
+Design rules (frozen):
+
+* Each module returns the unified contract dict from ``src/common/contract.py``.
+  This module only *filters* keys and strips local filesystem paths; it never
+  invents predictions, scores or visualization data.
+* The two modules run independently and, when both are ready, concurrently.
+  One module failing never overwrites the other module's result.
+* No score fusion of any kind is produced.
+
+The public result envelope adds only ``overall_status`` (complete / partial /
+failed) on top of the two unchanged module contracts.
+"""
+
+from __future__ import annotations
+
+import re
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from typing import Any, Callable
+
+from backend.app.samples import (
+    VOICE_NOT_READY_MESSAGE,
+    voice_sample_path,
+    voice_samples,
+    voice_status,
+)
+
+from src.common.contract import failed_result, validate_result
+
+#: Fields allowed through the API — exactly the frozen contract surface.
+_PUBLIC_CONTRACT_FIELDS = (
+    "module",
+    "status",
+    "sample_id",
+    "predicted_label",
+    "model_score",
+    "score_description",
+    "score_range",
+    "score_direction",
+    "quality",
+    "visualization",
+    "source_note",
+    "error",
+)
+
+#: Absolute Windows / POSIX paths that must never reach the browser.
+#: Kept deliberately narrow so dataset URLs such as https://... are preserved.
+_ABS_PATH_RE = re.compile(
+    r"[A-Za-z]:[\\/][^\s\"'<>]*"
+    r"|(?<![:/\w])/(?:home|Users|tmp|var|opt|root|usr|mnt|Volumes|private)/[^\s\"'<>]*"
+)
+
+EEG_SOURCE_NOTE_FALLBACK = (
+    "EEG 模块基于 NEMAR nm000114 公开数据集的档案标签开展研究性分类，"
+    "结果不代表临床诊断或疾病特异性脑标志物。"
+)
+VOICE_SOURCE_NOTE_FALLBACK = (
+    "语音模块沿用组员 Androids V2 算法，仅通过适配层调用；"
+    "标签为混合患者组 PT / 健康对照 HC，不是单相抑郁诊断。"
+)
+
+
+class ContractViolation(RuntimeError):
+    """Internal guard: a module result did not satisfy the frozen contract."""
+
+
+def _clean_text(value: str) -> str:
+    return _ABS_PATH_RE.sub("", value).strip()
+
+
+def _clean(obj: Any) -> Any:
+    if isinstance(obj, str):
+        return _clean_text(obj)
+    if isinstance(obj, list):
+        return [_clean(v) for v in obj]
+    if isinstance(obj, tuple):
+        return [_clean(v) for v in obj]
+    if isinstance(obj, dict):
+        return {k: _clean(v) for k, v in obj.items()}
+    return obj
+
+
+def to_public_result(result: dict[str, Any]) -> dict[str, Any]:
+    """Filter to contract fields, strip paths, and validate the contract."""
+    public = {k: result[k] for k in _PUBLIC_CONTRACT_FIELDS if k in result}
+    public = _clean(public)
+    problems = validate_result(public)
+    if problems:
+        raise ContractViolation(f"module={public.get('module')!r} contract: {problems}")
+    return public
+
+
+def _internal_error(module: str, sample_id: str, exc: Exception, source_note: str) -> dict:
+    return failed_result(
+        module=module,
+        sample_id=sample_id or "N/A",
+        error_code="INTERNAL_ERROR",
+        message=f"模块内部异常（{type(exc).__name__}）",
+        source_note=source_note,
+    )
+
+
+# ------------------------------------------------------------------ EEG module
+def run_eeg(eeg_sample_id: str) -> dict[str, Any]:
+    """Real inference on one of the five Round 1 EEG demo samples."""
+    from src.eeg.predict import predict_demo_sample
+
+    try:
+        result = predict_demo_sample(eeg_sample_id)
+    except Exception as exc:  # noqa: BLE001 - isolated module failure
+        return _internal_error("eeg", eeg_sample_id, exc, EEG_SOURCE_NOTE_FALLBACK)
+    return to_public_result(result)
+
+
+# ---------------------------------------------------------------- voice module
+def voice_unavailable_result(sample_id: str | None) -> dict[str, Any]:
+    """Contract-compliant failed result for missing voice resources.
+
+    ``status`` stays ``failed`` and the error code stays ``MODEL_MISSING`` as
+    defined by the frozen contract; the user-facing BLOCKED wording lives in the
+    message / UI text, not in a new status value.
+    """
+    return failed_result(
+        module="voice",
+        sample_id=sample_id or "VOICE-NA",
+        error_code="MODEL_MISSING",
+        message=(
+            f"{VOICE_NOT_READY_MESSAGE}：缺少已训练模型与演示音频，"
+            "本轮不生成任何语音预测。"
+        ),
+        source_note=VOICE_SOURCE_NOTE_FALLBACK,
+    )
+
+
+def run_voice(voice_sample_id: str) -> dict[str, Any]:
+    """Real inference through the Round 1 adapter, when resources exist."""
+    from src.voice.adapter import predict_wav
+
+    path = voice_sample_path(voice_sample_id)
+    if path is None:
+        return failed_result(
+            module="voice",
+            sample_id=voice_sample_id,
+            error_code="SAMPLE_NOT_FOUND",
+            message=f"未找到语音演示样本：{voice_sample_id}",
+            source_note=VOICE_SOURCE_NOTE_FALLBACK,
+        )
+    try:
+        result = predict_wav(path, sample_id=voice_sample_id)
+    except Exception as exc:  # noqa: BLE001 - isolated module failure
+        return _internal_error("voice", voice_sample_id, exc, VOICE_SOURCE_NOTE_FALLBACK)
+    return to_public_result(result)
+
+
+# --------------------------------------------------------------- orchestration
+def _overall_status(*statuses: str) -> str:
+    successes = sum(1 for s in statuses if s == "success")
+    if successes == len(statuses):
+        return "complete"
+    if successes:
+        return "partial"
+    return "failed"
+
+
+def analyze(
+    eeg_sample_id: str,
+    voice_sample_id: str | None = None,
+    *,
+    eeg_runner: Callable[[str], dict] | None = None,
+    voice_runner: Callable[[str], dict] | None = None,
+) -> dict[str, Any]:
+    """Run both modules (concurrently when ready) and return the API envelope.
+
+    ``eeg_runner`` / ``voice_runner`` exist only so the orchestration can be
+    unit-tested in isolation; production calls always use the real functions.
+    """
+    eeg_runner = eeg_runner or run_eeg
+    voice_runner = voice_runner or run_voice
+
+    voice_ready = voice_status()["ready"]
+    requested_voice_id = voice_sample_id
+    jobs: dict[str, Callable[[], dict]] = {"eeg": lambda: eeg_runner(eeg_sample_id)}
+    if voice_ready:
+        if requested_voice_id is None:
+            voice_list = voice_samples()
+            requested_voice_id = voice_list[0]["sample_id"] if voice_list else None
+        if requested_voice_id is not None:
+            jobs["voice"] = lambda: voice_runner(requested_voice_id)
+
+    results: dict[str, dict] = {}
+    if "voice" in jobs:
+        # both modules ready -> genuinely concurrent, isolated failures
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            futures = {name: pool.submit(fn) for name, fn in jobs.items()}
+            for name, fut in futures.items():
+                results[name] = fut.result()
+    else:
+        results["eeg"] = jobs["eeg"]()
+
+    if "voice" not in results:
+        results["voice"] = voice_unavailable_result(requested_voice_id)
+
+    return {
+        "overall_status": _overall_status(
+            results["eeg"]["status"], results["voice"]["status"]
+        ),
+        "analyzed_at": datetime.now(timezone.utc).isoformat(),
+        "eeg": results["eeg"],
+        "voice": results["voice"],
+    }
+
+
+__all__ = [
+    "ContractViolation",
+    "to_public_result",
+    "run_eeg",
+    "run_voice",
+    "voice_unavailable_result",
+    "analyze",
+]
