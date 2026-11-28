@@ -140,10 +140,10 @@
 ## 6. Git 与远程
 
 - 分支：`feat/round3-delivery-acceptance`
-- 提交：`__COMMIT_SHA__`
-- 远程推送：`__PUSH_STATUS__`
-- `main` 未修改；Round 1 / Round 2 历史提交保留。
-- 远程分支文件清单复核：`__REMOTE_CHECK__`
+- 实现提交：`ca812cf1b74c8808ce1bdcbd15f65431e678e425`
+- 远程推送：**成功**，`origin/feat/round3-delivery-acceptance` 已创建（本报告随后追加一次仅更新本节状态的文档提交；最终 HEAD 以 `git ls-remote origin feat/round3-delivery-acceptance` 为准）。
+- `main` 未修改：`e6128a0d7eac3589ea688dd061dbcd7170002fa5`；Round 1 / Round 2 历史提交保留。
+- 远程分支文件清单复核：**78 个文件**，无 `.edf` / `.wav` / `.pkl` / `.joblib` / `.npz` / `data/` / `models/`，无患者报告或受试者清单。
 
 ---
 

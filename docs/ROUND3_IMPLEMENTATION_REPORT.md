@@ -260,6 +260,7 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
 ## 12. Git 分支与提交
 
 - 分支：`feat/round3-delivery-acceptance`
-- 代码/文档提交：`__COMMIT_SHA__`
-- 远程：`origin/feat/round3-delivery-acceptance`（推送状态见验收报告）
-- `main` 未修改；未删除 Round 1、Round 2 历史提交。
+- 实现提交（代码/测试/脚本/文档）：`ca812cf1b74c8808ce1bdcbd15f65431e678e425`
+- 远程推送：**成功**。`origin/feat/round3-delivery-acceptance` 已创建；本报告随后追加一次仅更新 SHA/推送状态的文档提交，最终 HEAD 以远程分支为准。
+- 远程分支复核：**78 个文件**，无 EDF / WAV / PKL / JOBLIB / 原始数据 / 模型权重 / 受试者清单 / 患者报告。
+- `main` 未修改：`e6128a0d7eac3589ea688dd061dbcd7170002fa5`；未删除 Round 1、Round 2 历史提交。
