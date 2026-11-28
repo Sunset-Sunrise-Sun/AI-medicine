@@ -40,14 +40,14 @@
 | `frontend/tests/report.spec.js` | +1 | -1 |
 | `scripts/delivery/__init__.py`（新增） | +1 | -0 |
 | `scripts/delivery/pdf_status.py`（新增） | +102 | -0 |
-| `scripts/delivery/verify_pdf.py` | +222 | -41 |
+| `scripts/delivery/verify_pdf.py` | +223 | -41 |
 | `scripts/eeg/subject_uniqueness_check.py` | +2 | -2 |
 | `scripts/eeg/predict_one.py` | +1 | -1 |
 | `tests/test_eeg_pipeline.py` | +2 | -1 |
 | `tests/test_pdf_status.py`（新增） | +113 | -0 |
-| `tests/test_verify_pdf_integration.py`（新增） | +218 | -0 |
+| `tests/test_verify_pdf_integration.py`（新增） | +243 | -0 |
 | `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（新增） | +186 | -0 |
-| **合计（19 个文件）** | **+1136** | **-100** |
+| **合计（19 个文件）** | **+1162** | **-100** |
 
 > 说明：以上数字来自 `git diff --numstat 4a4f2de..HEAD`（与 GitHub Compare 同源）；本报告为新增文件，其「新增」等于最终行数。
 
@@ -127,8 +127,8 @@
 
 | 扫描项 | 结果 |
 |---|---|
-| Git 跟踪 Markdown 中的具体受试者编号前缀 | **0 命中** |
-| 全部 Git 跟踪文件中的带数字具体编号 | **0 命中** |
+| Git 跟踪 Markdown 中的真实受试者编号 | 未发现真实受试者编号；出现的 `sub-EXAMPLE01` 均为合成测试占位符，不涉及真实受试者。 |
+| 全部 Git 跟踪文件中的真实受试者编号 | **0 命中**（不含合成占位符） |
 | 演示编号与真实编号映射 | 已从公开报告删除；映射仅本地（未跟踪） |
 | `demo_index` / `manifest.csv` / `split.json` 入库 | **未跟踪** |
 

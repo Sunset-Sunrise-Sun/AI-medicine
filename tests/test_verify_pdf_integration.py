@@ -115,6 +115,15 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         for key in VOICE_CHECK_KEYS:
             self.assertIn(key, report["checks"], f"missing voice check: {key}")
 
+    def assert_scope_matches_partial(self, report: dict) -> None:
+        """all_pass_scope must quote the actual partial_report_pdf status."""
+        status = report["chart_acceptance"]["partial_report_pdf"]["status"]
+        self.assertIn(
+            f"partial-report automated acceptance: {status}.",
+            report["all_pass_scope"],
+            "all_pass_scope must match chart_acceptance['partial_report_pdf']['status']",
+        )
+
     def test_case1_both_voice_placeholders(self):
         report = run_verify(make_text(wave_placeholder=True, spec_placeholder=True))
         self.assert_voice_checks_exist(report)
@@ -131,6 +140,8 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         self.assertEqual(ca["partial_report_pdf"]["status"], "PASS")
         self.assertEqual(ca["both_modules_success_pdf"]["status"], "BLOCKED")
         self.assertTrue(report["all_pass"])
+        self.assert_scope_matches_partial(report)
+        self.assertIn("partial-report automated acceptance: PASS.", report["all_pass_scope"])
 
     def test_case2_only_waveform_placeholder(self):
         report = run_verify(make_text(wave_placeholder=True, spec_placeholder=False))
@@ -146,6 +157,10 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         self.assertFalse(report["all_pass"])
         self.assertIn("voice waveform=BLOCKED", report["all_pass_scope"])
         self.assertIn("voice spectrogram=NOT_VERIFIED", report["all_pass_scope"])
+        self.assert_scope_matches_partial(report)
+        self.assertIn(
+            "partial-report automated acceptance: NOT_VERIFIED.", report["all_pass_scope"]
+        )
 
     def test_case3_only_spectrogram_placeholder(self):
         report = run_verify(make_text(wave_placeholder=False, spec_placeholder=True))
@@ -159,6 +174,7 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         self.assertEqual(ca["voice_spectrogram"]["status"], "BLOCKED")
         self.assertEqual(ca["partial_report_pdf"]["status"], "NOT_VERIFIED")
         self.assertFalse(report["all_pass"])
+        self.assert_scope_matches_partial(report)
 
     def test_case4_no_voice_placeholders(self):
         report = run_verify(make_text(wave_placeholder=False, spec_placeholder=False))
@@ -176,6 +192,10 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         self.assertIn("voice waveform=NOT_VERIFIED", report["all_pass_scope"])
         self.assertIn("voice spectrogram=NOT_VERIFIED", report["all_pass_scope"])
         self.assertNotIn("voice waveform=BLOCKED", report["all_pass_scope"])
+        self.assert_scope_matches_partial(report)
+        self.assertIn(
+            "partial-report automated acceptance: NOT_VERIFIED.", report["all_pass_scope"]
+        )
 
     def test_case5_other_required_check_failure(self):
         report = run_verify(
@@ -192,6 +212,8 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         # Voice evidence is still recorded honestly.
         self.assertEqual(ca["voice_waveform"]["status"], "BLOCKED")
         self.assertEqual(ca["voice_spectrogram"]["status"], "BLOCKED")
+        self.assert_scope_matches_partial(report)
+        self.assertIn("partial-report automated acceptance: FAIL.", report["all_pass_scope"])
 
     def test_case6_eeg_evidence_failure(self):
         report = run_verify(
@@ -202,6 +224,8 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         self.assertEqual(ca["eeg_multi_lead_waveform"]["status"], "FAIL")
         self.assertEqual(ca["partial_report_pdf"]["status"], "FAIL")
         self.assertFalse(report["all_pass"])
+        self.assert_scope_matches_partial(report)
+        self.assertIn("partial-report automated acceptance: FAIL.", report["all_pass_scope"])
 
     def test_voice_charts_are_never_pass(self):
         for wave in (True, False):
@@ -212,6 +236,7 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
                 ca = report["chart_acceptance"]
                 self.assertNotEqual(ca["voice_waveform"]["status"], "PASS")
                 self.assertNotEqual(ca["voice_spectrogram"]["status"], "PASS")
+                self.assert_scope_matches_partial(report)
 
 
 if __name__ == "__main__":

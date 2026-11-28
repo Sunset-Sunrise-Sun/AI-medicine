@@ -291,7 +291,8 @@ def verify_pdf(
         "rendered page images. "
         f"voice waveform={wave_status}, voice spectrogram={spec_status}; "
         "voice charts are never PASS from text checks. "
-        f"partial-report automated acceptance: {'PASS' if ok else 'FAIL'}."
+        f"partial-report automated acceptance: "
+        f"{chart_acceptance['partial_report_pdf']['status']}."
     )
     report = {
         "pdf": str(pdf_path),
