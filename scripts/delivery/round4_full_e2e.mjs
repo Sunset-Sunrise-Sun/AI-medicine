@@ -147,7 +147,7 @@ async function main() {
       continue
     }
     const rendered = await waitFor(
-      "document.querySelectorAll('[data-test^=\"section-\"]').length === 9" +
+      "document.querySelectorAll('[data-test^=\"section-\"]').length === 5" +
         " && document.querySelectorAll('[data-test=\"eeg-waveform-svg\"] polyline').length === 19" +
         " && !!document.querySelector('[data-test=\"voice-waveform-svg\"]')",
     )

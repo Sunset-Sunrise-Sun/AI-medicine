@@ -52,7 +52,7 @@ maybe('真实后端联调（LIVE_API_BASE）', () => {
     await router.isReady()
     const wrapper = mount(ReportView, { global: { plugins: [router] } })
 
-    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(9)
+    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(5)
     expect(wrapper.findAll('[data-test="eeg-waveform-svg"] polyline')).toHaveLength(19)
     expect(wrapper.findAll('[data-test="band-power-svg"] rect')).toHaveLength(4)
     expect(wrapper.find('[data-test="voice-waveform-svg"]').exists()).toBe(true)

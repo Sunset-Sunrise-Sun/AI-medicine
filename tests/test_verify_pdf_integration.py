@@ -41,7 +41,7 @@ def make_text(
         parts.append("综合分析报告")
         parts.append("数据来源：NEMAR 与 Androids")
         parts.append("模型分数不是患病概率")
-    parts.extend(["综合摘要结果", "语音模块", "EEG 模块"])
+    parts.extend(["本次分析结论", "语音模块", "EEG 模块"])
     parts.append("语音波形图")
     if wave_placeholder:
         parts.append("语音波形图暂不可用")

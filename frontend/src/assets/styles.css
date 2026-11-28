@@ -712,3 +712,381 @@ h3 {
     print-color-adjust: exact;
   }
 }
+
+/* ------------------------------------------------------ Round 6 report refinement */
+.report-page {
+  max-width: 100%;
+}
+
+.report-section {
+  border-top: 1px solid var(--line);
+  margin: 0;
+  padding: 26px 0 8px;
+}
+
+.report-section:first-of-type {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.report-section h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 20px;
+  margin: 0 0 14px;
+}
+
+.section-number {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.summary-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 28px;
+  margin-bottom: 8px;
+}
+
+.report-section .result-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+
+.report-section .result-card .card-head {
+  margin-bottom: 6px;
+}
+
+.report-section .result-card .score {
+  font-size: 26px;
+}
+
+.analysis-lead {
+  font-size: 15px;
+  line-height: 1.7;
+  margin: 10px 0 6px;
+  color: var(--ink);
+}
+
+.observation-list {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+.pairing-warning {
+  border-left: 3px solid #e0a63a;
+  background: #fff9eb;
+  color: #6b4a00;
+  border-radius: 0;
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  margin: 12px 0 0;
+}
+
+.analysis-headline {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+
+.score-pill {
+  font-size: 13px;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 3px 12px;
+}
+
+.contributions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+  margin: 12px 0 4px;
+}
+
+.contribution-box {
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.contribution-head-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.contribution-head-row h3 {
+  font-size: 13px;
+  margin: 0;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.contribution-item {
+  padding: 5px 0;
+  border-bottom: 1px dashed #e8eef5;
+}
+
+.contribution-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.contribution-name {
+  color: var(--ink);
+}
+
+.contribution-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.contribution-meta {
+  color: var(--muted);
+  font-size: 11.5px;
+  display: flex;
+  gap: 14px;
+  margin-top: 1px;
+}
+
+.link-button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 0;
+  font-family: inherit;
+}
+
+.link-button:hover {
+  text-decoration: underline;
+}
+
+.band-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin: 10px 0 2px;
+}
+
+.band-chip {
+  font-size: 12px;
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px 10px;
+  display: inline-flex;
+  gap: 6px;
+}
+
+.band-chip em {
+  font-style: normal;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.term-hint {
+  margin-top: 10px;
+  border-top: 1px dashed #e8eef5;
+  padding-top: 8px;
+}
+
+.term-hint summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.term-hint dl {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.term-hint dt {
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 8px;
+}
+
+.term-hint dd {
+  margin: 1px 0 0 0;
+}
+
+.chart-group {
+  border-top: 1px dashed #e8eef5;
+  padding-top: 10px;
+  margin-top: 10px;
+}
+
+.chart-group:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 4px;
+}
+
+.chart-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.chart-group-head h3 {
+  font-size: 15px;
+  margin: 0;
+}
+
+.chart-group-body {
+  margin-top: 6px;
+}
+
+.chart-block {
+  margin: 8px 0 12px;
+}
+
+.chart-block h4 {
+  font-size: 12.5px;
+  color: var(--ink-soft);
+  margin: 0 0 4px;
+  font-weight: 600;
+}
+
+.chart-group-voice [data-test="voice-waveform-svg"] {
+  height: 150px !important;
+}
+
+.chart-group-voice .spectrogram-canvas {
+  height: 150px !important;
+}
+
+.chart-group-eeg [data-test="eeg-waveform-svg"] {
+  height: 230px !important;
+}
+
+.chart-group-eeg [data-test="band-power-svg"] {
+  height: 200px !important;
+}
+
+.chart-block .chart-caption {
+  margin: 4px 2px 0;
+  font-size: 11.5px;
+}
+
+.method-list {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.method-list dt {
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 10px;
+}
+
+.method-list dd {
+  margin: 2px 0 0;
+}
+
+@media (max-width: 760px) {
+  .summary-cards,
+  .contributions-grid {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .report-section h2 {
+    font-size: 18px;
+  }
+}
+
+@media print {
+  .report-section {
+    border-top: 1px solid #c9d3df;
+    page-break-inside: auto;
+  }
+
+  .report-section:first-of-type {
+    border-top: 0;
+  }
+
+  .summary-cards,
+  .contributions-grid {
+    grid-template-columns: 1fr 1fr;
+    gap: 8mm;
+  }
+
+  .chart-group-body {
+    display: block !important;
+  }
+
+  .link-button,
+  .term-hint summary,
+  .report-toolbar,
+  .toolbar-hint {
+    display: none !important;
+  }
+
+  .link-button + * {
+    -webkit-print-color-adjust: exact;
+  }
+
+  .report-section h2 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .chart-group-head,
+  .chart-block h4 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .chart-block,
+  .contribution-box,
+  .term-hint,
+  .method-list,
+  .pairing-warning {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .chart-group-voice [data-test="voice-waveform-svg"] {
+    height: 30mm !important;
+  }
+
+  .chart-group-voice .spectrogram-canvas {
+    height: 30mm !important;
+  }
+
+  .chart-group-eeg [data-test="eeg-waveform-svg"] {
+    height: 56mm !important;
+  }
+
+  .chart-group-eeg [data-test="band-power-svg"] {
+    height: 42mm !important;
+  }
+}

@@ -5,7 +5,7 @@
     <RouterLink class="btn btn-primary" to="/analysis">返回选择样本</RouterLink>
   </section>
 
-  <section v-else>
+  <section v-else class="report-page">
     <h1 class="report-title">综合分析报告</h1>
     <p class="report-meta">
       生成时间：{{ formattedTime }}
@@ -17,10 +17,10 @@
         导出 PDF
       </button>
       <RouterLink class="btn btn-secondary" to="/analysis">重新选择样本</RouterLink>
+      <button type="button" class="btn btn-secondary" data-test="toggle-all-charts" @click="toggleAllCharts">
+        {{ chartsExpanded ? '收起图表' : '展开全部图表' }}
+      </button>
     </div>
-    <p class="toolbar-hint no-print">
-      点击「导出 PDF」后，在浏览器打印对话框中选择「另存为 PDF」即可保存当前报告。
-    </p>
 
     <p
       v-if="result.overall_status !== 'complete'"
@@ -30,57 +30,68 @@
       {{ partialMessage }}
     </p>
 
-    <!-- 1. 综合分析摘要 -->
-    <section class="block" data-test="section-summary">
-      <h2>1. 综合摘要结果与研究性观察</h2>
-      <div class="result-grid">
+    <!-- 01 本次分析结论 -->
+    <section class="report-section" data-test="section-summary">
+      <h2><span class="section-number">01</span>本次分析结论</h2>
+      <div class="summary-cards">
         <ModuleResultCard title="语音模块" module-type="voice" :result="result.voice" />
         <ModuleResultCard title="EEG 模块" module-type="eeg" :result="result.eeg" />
       </div>
-      <p class="note">
-        两项结果来自不同数据来源与不同标签空间，相互独立；不生成综合患病概率，
-        也不进行跨模态诊断推断。
+      <p class="analysis-lead">{{ conclusionText }}</p>
+      <ul v-if="observations.length" class="observation-list" data-test="analysis-observations">
+        <li v-for="(item, index) in observations.slice(0, 3)" :key="index">
+          <strong>{{ item.category }}：</strong>{{ item.text }}
+        </li>
+      </ul>
+      <p class="pairing-warning" data-test="pairing-warning">
+        假设性双模态配对：两份样本没有真实受试者配对关系，不代表同一真实受试者。
+        两个模型结果独立呈现，不生成疾病概率、联合概率或临床诊断结论。
       </p>
-      <div v-if="observations.length" class="analysis-observations" data-test="analysis-observations">
-        <h3>研究性观察摘要</h3>
-        <ul>
-          <li v-for="(item, index) in observations.slice(0, 4)" :key="index">
-            <strong>{{ item.category }}：</strong>{{ item.text }}
-          </li>
-        </ul>
-      </div>
     </section>
 
-    <!-- 2. 语音模型分析 -->
-    <section class="block" data-test="section-voice-analysis">
-      <h2>2. 语音模型分析</h2>
+    <!-- 02 语音模型分析 -->
+    <section class="report-section" data-test="section-voice-analysis">
+      <h2><span class="section-number">02</span>语音模型分析</h2>
       <template v-if="voiceSuccess">
-        <p class="analysis-lead" data-test="voice-analysis-summary">
-          {{ voiceSummaryText }}
-        </p>
-        <p class="note">模型：{{ voiceModelText }}</p>
+        <div class="analysis-headline">
+          <strong>{{ voiceAnalysis.label_text }}</strong>
+          <span class="score-pill">{{ voiceScoreText }}</span>
+        </div>
+        <p class="note">{{ voiceAnalysis.score_text }}</p>
         <div v-if="voiceExplanationAvailable" class="contributions-grid">
           <FeatureContributionList
             title="对 PT 方向贡献较大的特征"
             direction="pt"
             :items="voiceTopPositive"
+            :limit="3"
           />
           <FeatureContributionList
             title="对 HC 方向贡献较大的特征"
             direction="hc"
             :items="voiceTopNegative"
+            :limit="3"
           />
         </div>
-        <p v-else class="note" data-test="voice-explanation-unavailable">
-          本次未能计算语音特征贡献：{{ voiceExplanationNote }}
-        </p>
+        <p v-else class="note">本次未能计算语音特征贡献：{{ voiceExplanationNote }}</p>
         <p class="note" data-test="voice-deviation">
           训练集相对偏离：{{ voiceDeviationText }}。
         </p>
-        <p class="note">
-          贡献 = LogisticRegression 系数 × 训练集标准化值；Σ贡献 + 截距 = decision_function。
-          特征均为语音统计量，贡献只说明模型如何使用这些数值，不是医学机制或临床证据。
-        </p>
+        <details class="term-hint" data-test="voice-details">
+          <summary>特征说明与计算方式</summary>
+          <dl>
+            <dt>MFCC（均值 / 标准差）</dt>
+            <dd>梅尔频率倒谱系数，是语音频谱包络的统计摘要；均值描述整体音色，标准差描述帧间变化。</dd>
+            <dt>RMS</dt>
+            <dd>帧能量（均方根），反映音量强弱与动态范围。</dd>
+            <dt>基频（Hz）</dt>
+            <dd>自相关估计的发声基频，反映音高及其波动。</dd>
+            <dt>停顿</dt>
+            <dd>≥0.2 秒的静音段；停顿频率、平均长度与总占比描述语流节奏。</dd>
+            <dt>贡献值</dt>
+            <dd>LogisticRegression 系数 × 训练集标准化值；Σ贡献 + 截距 = decision_function。</dd>
+          </dl>
+          <p class="note">以上均为语音统计量，不赋予医学含义；贡献只说明模型如何加权，不是临床证据。</p>
+        </details>
       </template>
       <p v-else class="note" data-test="voice-analysis-unavailable">
         语音模块本次未完成：{{ result.voice?.error?.message || '语音模块暂未就绪' }}。
@@ -88,47 +99,56 @@
       </p>
     </section>
 
-    <!-- 3. EEG 模型分析 -->
-    <section class="block" data-test="section-eeg-analysis">
-      <h2>3. EEG 模型分析</h2>
+    <!-- 03 EEG 模型分析 -->
+    <section class="report-section" data-test="section-eeg-analysis">
+      <h2><span class="section-number">03</span>EEG 模型分析</h2>
       <template v-if="eegSuccess">
-        <p class="analysis-lead" data-test="eeg-analysis-summary">
-          {{ eegSummaryText }}
-        </p>
-        <p class="note">模型输入：{{ eegModelText }}</p>
+        <div class="analysis-headline">
+          <strong>{{ eegAnalysis.label_text }}</strong>
+          <span class="score-pill">{{ eegScoreText }}</span>
+        </div>
+        <p class="note">{{ eegAnalysis.score_text }}</p>
         <div v-if="eegExplanationAvailable" class="contributions-grid">
           <FeatureContributionList
             title="对 archive_MDD 方向贡献较大的特征"
             direction="eeg-mdd"
             :items="eegTopPositive"
+            :limit="3"
           />
           <FeatureContributionList
             title="对 archive_HC 方向贡献较大的特征"
             direction="eeg-hc"
             :items="eegTopNegative"
+            :limit="3"
           />
         </div>
-        <p v-else class="note" data-test="eeg-explanation-unavailable">
-          本次未能计算 EEG 特征贡献：{{ eegExplanationNote }}
-        </p>
-        <div v-if="bandContributionEntries.length" class="band-contribution" data-test="eeg-band-contributions">
-          <h3>按频段汇总的贡献</h3>
-          <ul>
-            <li v-for="[band, value] in bandContributionEntries" :key="band">
-              <span>{{ band }}</span>
-              <span class="contribution-value" :class="value >= 0 ? 'contribution-positive' : 'contribution-negative'">
-                {{ formatSigned(value) }}
-              </span>
-            </li>
-          </ul>
+        <p v-else class="note">本次未能计算 EEG 特征贡献：{{ eegExplanationNote }}</p>
+        <div v-if="bandContributionEntries.length" class="band-chips" data-test="eeg-band-contributions">
+          <span v-for="[band, value] in bandContributionEntries" :key="band" class="band-chip">
+            {{ band }}<em :class="value >= 0 ? 'contribution-positive' : 'contribution-negative'">{{ formatSigned(value) }}</em>
+          </span>
         </div>
         <p class="note" data-test="eeg-quality">
           EEG 信号质量：{{ eegQualityText }}。
         </p>
-        <p class="note">
-          图中四频段功率图展示的是模型输入的 19×4 相对频段功率（缺失导联以同类均值填补），
-          不是事后解释图；贡献不是临床证据。
+        <p class="note" data-test="eeg-duration">
+          原始记录时长：{{ eegRecordDuration }}；模型分析范围：完整记录的 {{ eegEpochText }}；
+          波形展示窗口：前 {{ windowSeconds }} 秒（仅展示，不改变模型输入）。
         </p>
+        <details class="term-hint" data-test="eeg-details">
+          <summary>导联、频段与输入说明</summary>
+          <dl>
+            <dt>19 导联</dt>
+            <dd>10-20 系统头皮电极位置（如 Fp1 额极、C3 中央、O1 枕区、Pz 顶中线）。</dd>
+            <dt>相对功率</dt>
+            <dd>各频段功率 ÷ 1–45 Hz 总功率；以 19 导联 × 4 频段 = 76 维作为模型输入。</dd>
+            <dt>Delta / Theta / Alpha / Beta</dt>
+            <dd>1–4 / 4–8 / 8–13 / 13–30 Hz 频段；报告中的四频段功率图就是模型输入特征。</dd>
+            <dt>贡献与医学判断的区别</dt>
+            <dd>贡献是模型系数 × 训练集标准化值，只描述模型如何加权；没有匹配的临床参考范围，不能据此判定“异常”。</dd>
+          </dl>
+          <p class="note">以上为方法学说明，不构成临床诊断或疾病机制解释。</p>
+        </details>
       </template>
       <p v-else class="note" data-test="eeg-analysis-unavailable">
         EEG 模块本次未完成：{{ result.eeg?.error?.message || 'EEG 模块未完成' }}。
@@ -136,99 +156,87 @@
       </p>
     </section>
 
-    <!-- 4. 假设性双模态配对分析 -->
-    <section class="block" data-test="section-cross-modal">
-      <h2>4. 假设性双模态配对分析</h2>
-      <p class="pairing-warning" data-test="pairing-warning">
-        假设性双模态配对：两份样本没有真实受试者配对关系，不代表同一真实受试者。
-      </p>
-      <div class="cross-modal-grid">
-        <div class="result-card">
-          <h3>语音侧</h3>
-          <p class="predicted">{{ voiceCrossLabel }}</p>
-          <p class="note">{{ voiceCrossScore }}</p>
-          <p class="note">标签空间：Androids PT / HC（混合患者组 / 健康对照）</p>
+    <!-- 04 信号可视化 -->
+    <section class="report-section" data-test="section-visualization">
+      <h2><span class="section-number">04</span>信号可视化</h2>
+      <p class="note">图表按模态分组，可展开/收起；PDF 导出时自动完整呈现。</p>
+
+      <div class="chart-group chart-group-voice">
+        <div class="chart-group-head">
+          <h3>语音</h3>
+          <button type="button" class="link-button" data-test="toggle-voice-charts" @click="voiceChartsExpanded = !voiceChartsExpanded">
+            {{ voiceChartsExpanded ? '收起语音图表' : '展开语音图表' }}
+          </button>
         </div>
-        <div class="result-card">
-          <h3>EEG 侧</h3>
-          <p class="predicted">{{ eegCrossLabel }}</p>
-          <p class="note">{{ eegCrossScore }}</p>
-          <p class="note">标签空间：NEMAR 档案字段 archive_MDD / archive_HC</p>
+        <div v-show="voiceChartsExpanded" class="chart-group-body" data-test="chart-group-voice-body">
+          <div class="chart-block" data-test="chart-voice-waveform">
+            <h4>语音波形图</h4>
+            <template v-if="voiceSuccess">
+              <VoiceWaveformChart :waveform="result.voice.visualization.waveform" />
+            </template>
+            <div v-else class="chart-placeholder" data-test="voice-waveform-placeholder">
+              <strong>语音波形图暂不可用</strong>
+              <span>语音模块暂未就绪，无真实波形数据。</span>
+            </div>
+          </div>
+          <div class="chart-block" data-test="chart-voice-spectrogram">
+            <h4>语音频谱图</h4>
+            <template v-if="voiceSuccess">
+              <SpectrogramChart :spectrogram="result.voice.visualization.spectrogram" />
+            </template>
+            <div v-else class="chart-placeholder" data-test="voice-spectrogram-placeholder">
+              <strong>语音频谱图暂不可用</strong>
+              <span>语音模块暂未就绪，无真实频谱数据。</span>
+            </div>
+          </div>
         </div>
       </div>
-      <p class="note" data-test="cross-modal-text">{{ crossModalText }}</p>
-      <ul class="cross-modal-cannot" data-test="cross-modal-cannot">
-        <li v-for="(item, index) in crossCannotInfer" :key="index">{{ item }}</li>
-      </ul>
-      <p class="note">
-        不计算融合分数、联合概率，也不宣称两个模型结果一致或相互验证。
-      </p>
-    </section>
 
-    <!-- 5. 语音波形图 -->
-    <section class="block" data-test="section-voice-waveform">
-      <h2>5. 语音波形图</h2>
-      <template v-if="voiceSuccess">
-        <VoiceWaveformChart :waveform="result.voice.visualization.waveform" />
-        <p class="chart-caption">图中波形为本次选中语音样本的真实录音波形。</p>
-      </template>
-      <div v-else class="chart-placeholder" data-test="voice-waveform-placeholder">
-        <strong>语音波形图暂不可用</strong>
-        <span>语音模块暂未就绪，无真实波形数据。</span>
+      <div class="chart-group chart-group-eeg">
+        <div class="chart-group-head">
+          <h3>EEG</h3>
+          <button type="button" class="link-button" data-test="toggle-eeg-charts" @click="eegChartsExpanded = !eegChartsExpanded">
+            {{ eegChartsExpanded ? '收起 EEG 图表' : '展开 EEG 图表' }}
+          </button>
+        </div>
+        <div v-show="eegChartsExpanded" class="chart-group-body" data-test="chart-group-eeg-body">
+          <div class="chart-block" data-test="chart-eeg-waveform">
+            <h4>EEG 多导联波形图</h4>
+            <template v-if="eegSuccess">
+              <EegWaveformChart :waveform="result.eeg.visualization.waveform" />
+            </template>
+            <div v-else class="chart-placeholder" data-test="eeg-waveform-placeholder">
+              <strong>EEG 波形暂不可用</strong>
+              <span>该模块本次未完成分析。</span>
+            </div>
+          </div>
+          <div class="chart-block" data-test="chart-eeg-bandpower">
+            <h4>EEG 四频段功率图</h4>
+            <template v-if="eegSuccess">
+              <BandPowerChart :band-powers="result.eeg.visualization.band_powers" />
+            </template>
+            <div v-else class="chart-placeholder" data-test="eeg-bandpower-placeholder">
+              <strong>四频段功率暂不可用</strong>
+              <span>该模块本次未完成分析。</span>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
-    <!-- 6. 语音频谱图 -->
-    <section class="block" data-test="section-voice-spectrogram">
-      <h2>6. 语音频谱图</h2>
-      <template v-if="voiceSuccess">
-        <SpectrogramChart :spectrogram="result.voice.visualization.spectrogram" />
-        <p class="chart-caption">图中频谱由同一段真实录音计算，不代表模型内部特征。</p>
-      </template>
-      <div v-else class="chart-placeholder" data-test="voice-spectrogram-placeholder">
-        <strong>语音频谱图暂不可用</strong>
-        <span>语音模块暂未就绪，无真实频谱数据。</span>
-      </div>
-    </section>
-
-    <!-- 7. EEG 多导联波形图 -->
-    <section class="block" data-test="section-eeg-waveform">
-      <h2>7. EEG 多导联波形图</h2>
-      <template v-if="eegSuccess">
-        <EegWaveformChart :waveform="result.eeg.visualization.waveform" />
-        <p class="chart-caption">
-          19 个 10-20 头皮导联的真实滤波信号（显示前 {{ windowSeconds }} 秒），
-          各导联以零线为基准按全局最大幅度等比缩放，单位为 µV。
-        </p>
-      </template>
-      <div v-else class="chart-placeholder" data-test="eeg-waveform-placeholder">
-        <strong>EEG 波形暂不可用</strong>
-        <span>该模块本次未完成分析。</span>
-      </div>
-    </section>
-
-    <!-- 8. EEG 四频段功率图 -->
-    <section class="block" data-test="section-eeg-bandpower">
-      <h2>8. EEG 四频段功率图</h2>
-      <template v-if="eegSuccess">
-        <BandPowerChart :band-powers="result.eeg.visualization.band_powers" />
-        <p class="chart-caption">
-          Delta / Theta / Alpha / Beta 相对功率 = 频段功率 ÷ 1–45 Hz 总功率，数值无量纲；
-          该 19×4 相对功率即 EEG 模型的输入特征。
-        </p>
-      </template>
-      <div v-else class="chart-placeholder" data-test="eeg-bandpower-placeholder">
-        <strong>四频段功率暂不可用</strong>
-        <span>该模块本次未完成分析。</span>
-      </div>
-    </section>
-
-    <!-- 9. 研究局限与注意事项 -->
-    <section class="block" data-test="section-limitations">
-      <h2>9. 研究局限与注意事项</h2>
-      <ul class="limitation-list" data-test="limitations-list">
-        <li v-for="(item, index) in limitations" :key="index">{{ item }}</li>
-      </ul>
+    <!-- 05 研究方法与局限 -->
+    <section class="report-section" data-test="section-limitations">
+      <h2><span class="section-number">05</span>研究方法与局限</h2>
+      <dl class="method-list">
+        <dt>数据来源与标签空间</dt>
+        <dd>语音：Androids Corpus 意大利语朗读任务，标签 PT / HC（混合患者组 / 健康对照）；EEG：NEMAR nm000114 档案标签 archive_MDD / archive_HC。两者数据来源与标签空间不同。</dd>
+        <dt>为什么独立分析</dt>
+        <dd>两份样本没有真实受试者配对关系；PT 与 archive_MDD 不是同一疾病类别，因此不融合分数、不计算联合概率、不判断一致性。</dd>
+        <dt>研究性限制</dt>
+        <dd data-test="limitations-list">
+          <span v-for="(item, index) in limitations" :key="index">{{ item }}<br /></span>
+        </dd>
+      </dl>
       <p class="note" data-test="disclaimer">{{ disclaimer }}</p>
       <p class="report-footnote" data-test="report-footnote">
         数据来源：NEMAR nm000114 脑电数据集（CC-BY-4.0）与 Androids V2 语音研究模型。
@@ -240,7 +248,7 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import ModuleResultCard from '../components/ModuleResultCard.vue'
 import FeatureContributionList from '../components/FeatureContributionList.vue'
@@ -270,31 +278,37 @@ const eegTopNegative = computed(() => eegExplanation.value.top_negative || [])
 const voiceExplanationNote = computed(() => voiceExplanation.value.reason || '特征贡献不可用')
 const eegExplanationNote = computed(() => eegExplanation.value.reason || '特征贡献不可用')
 
-const voiceSummaryText = computed(() => {
-  if (voiceAnalysis.value.available) {
-    return `${voiceAnalysis.value.label_text}；${voiceAnalysis.value.score_text}。`
-  }
-  return '语音模型已完成，但研究性分析摘要不可用。'
+const voiceChartsExpanded = ref(true)
+const eegChartsExpanded = ref(true)
+const chartsExpanded = computed(() => voiceChartsExpanded.value || eegChartsExpanded.value)
+
+function toggleAllCharts() {
+  const next = !chartsExpanded.value
+  voiceChartsExpanded.value = next
+  eegChartsExpanded.value = next
+}
+
+const conclusionText = computed(() => {
+  const voice = voiceAnalysis.value.available
+    ? `语音模型判为 ${voiceAnalysis.value.label_text}`
+    : '语音模块本次未完成'
+  const eeg = eegAnalysis.value.available
+    ? `EEG 模型判为 ${eegAnalysis.value.label_text}`
+    : 'EEG 模块本次未完成'
+  return `${voice}；${eeg}。两模型来自不同数据集与标签空间，结果独立呈现，不做融合。`
 })
-const eegSummaryText = computed(() => {
-  if (eegAnalysis.value.available) {
-    return `${eegAnalysis.value.label_text}；${eegAnalysis.value.score_text}。`
-  }
-  return 'EEG 模型已完成，但研究性分析摘要不可用。'
+
+const voiceScoreText = computed(() => {
+  const score = result.value?.voice?.model_score
+  return typeof score === 'number' ? `模型输出分数 ${score.toFixed(1)} / 100` : '分数不可用'
 })
+const eegScoreText = computed(() => {
+  const score = result.value?.eeg?.model_score
+  return typeof score === 'number' ? `决策分数 ${score.toFixed(3)}` : '分数不可用'
+})
+
 const voiceDeviationText = computed(() => voiceAnalysis.value.deviation_text || '不可用')
 const eegQualityText = computed(() => eegAnalysis.value.quality_text || '不可用')
-
-const voiceModelText = computed(() => {
-  const model = voiceExplanation.value.model
-  if (!model) return 'Androids V2（SimpleImputer → StandardScaler → LogisticRegression），21 维语音统计特征'
-  return `Androids V2（${(model.pipeline || []).join(' → ')}），${model.n_features} 维语音统计特征；类别映射 ${formatMapping(model.class_mapping)}`
-})
-const eegModelText = computed(() => {
-  const model = eegExplanation.value.model
-  if (!model) return '19 导联 × 4 频段相对功率（76 维）→ StandardScaler → LogisticRegression'
-  return `${model.n_channels} 导联 × ${model.n_bands} 频段相对功率（${model.n_features} 维）→ ${(model.pipeline || []).join(' → ')}；类别映射 ${formatMapping(model.class_mapping)}`
-})
 
 const bandContributionEntries = computed(() => {
   const bands = eegExplanation.value.band_contributions || {}
@@ -303,24 +317,24 @@ const bandContributionEntries = computed(() => {
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
 })
 
-const crossModal = computed(() => analysis.value.cross_modal || null)
-const crossModalText = computed(() => {
-  if (crossModal.value?.descriptive) return crossModal.value.descriptive
-  return '两侧结果独立、标签空间不同，不能据此判断一致或不一致，也不能融合为单一结论。'
+const eegRecordDuration = computed(() => {
+  const duration = result.value?.eeg?.quality?.duration_sec
+  return typeof duration === 'number' ? `${duration.toFixed(0)} 秒` : '未提供'
 })
-const crossCannotInfer = computed(() => {
-  if (Array.isArray(crossModal.value?.cannot_infer) && crossModal.value.cannot_infer.length) {
-    return crossModal.value.cannot_infer
+const eegEpochText = computed(() => {
+  const clean = result.value?.eeg?.quality?.n_epochs_clean
+  const total = result.value?.eeg?.quality?.n_epochs_total
+  const epoch = result.value?.eeg?.quality?.epoch_sec
+  if (clean != null && total != null && epoch != null) {
+    return `${clean}/${total} 个 ${epoch} 秒干净分段`
   }
-  return [
-    '不能把 PT 与 archive_MDD 当作同一疾病类别，也不能宣称两个结果一致或相互验证。',
-    '不能计算融合分数、联合概率或跨模态诊断结论。',
-  ]
+  return '完整记录（分段信息未提供）'
 })
-const voiceCrossLabel = computed(() => voiceAnalysis.value.label_text || (voiceSuccess.value ? '语音结果可用' : '语音模块未完成'))
-const eegCrossLabel = computed(() => eegAnalysis.value.label_text || (eegSuccess.value ? 'EEG 结果可用' : 'EEG 模块未完成'))
-const voiceCrossScore = computed(() => voiceAnalysis.value.score_text || '模型输出不可用')
-const eegCrossScore = computed(() => eegAnalysis.value.score_text || '模型输出不可用')
+
+const windowSeconds = computed(() => {
+  const window = result.value?.eeg?.visualization?.waveform?.window_sec
+  return typeof window === 'number' ? window.toFixed(0) : '10'
+})
 
 const limitations = computed(() => {
   if (Array.isArray(analysis.value.limitations) && analysis.value.limitations.length) {
@@ -333,17 +347,8 @@ const limitations = computed(() => {
   ]
 })
 const disclaimer = computed(
-  () =>
-    analysis.value.disclaimer ||
-    '本页所有内容为研究性分析，不构成临床诊断、疾病概率或治疗建议。',
+  () => analysis.value.disclaimer || '本页所有内容为研究性分析，不构成临床诊断、疾病概率或治疗建议。',
 )
-
-function formatMapping(mapping) {
-  if (!mapping || typeof mapping !== 'object') return '—'
-  return Object.entries(mapping)
-    .map(([key, value]) => `${value}=${key}`)
-    .join(' / ')
-}
 
 function formatSigned(value) {
   if (typeof value !== 'number') return '—'
@@ -360,11 +365,6 @@ const formattedTime = computed(() => {
   }
 })
 
-const windowSeconds = computed(() => {
-  const window = result.value?.eeg?.visualization?.waveform?.window_sec
-  return typeof window === 'number' ? window.toFixed(0) : '10'
-})
-
 const partialMessage = computed(() => {
   if (result.value?.voice?.error?.code === 'MODEL_MISSING') {
     return '部分分析：语音模块暂未就绪，本次仅展示 EEG 结果（EEG 结果不受影响）。'
@@ -376,7 +376,7 @@ const partialMessage = computed(() => {
 })
 
 // 浏览器打印导出 PDF：样式由 src/assets/styles.css 的 @media print 控制，
-// 打印时隐藏导航、工具栏和交互控件，只保留报告内容。
+// 打印时隐藏导航、工具栏和交互控件，并强制展开图表，只保留报告内容。
 function exportPdf() {
   window.print()
 }

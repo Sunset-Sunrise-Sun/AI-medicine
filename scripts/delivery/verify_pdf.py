@@ -73,7 +73,7 @@ VOICE_SPECTROGRAM_CAPTION_TEXT = "相对 dB"
 
 REQUIRED_MARKERS = [
     "综合分析报告",
-    "综合摘要结果",
+    "本次分析结论",
     VOICE_WAVEFORM_HEADING,
     VOICE_SPECTROGRAM_HEADING,
     EEG_WAVEFORM_HEADING,
@@ -302,7 +302,7 @@ def verify_pdf(
     )
     check(
         "summary_cards_present",
-        "综合摘要结果" in full_text and "语音模块" in full_text and "EEG 模块" in full_text,
+        "本次分析结论" in full_text and "语音模块" in full_text and "EEG 模块" in full_text,
         "summary section heading + both module cards",
     )
 

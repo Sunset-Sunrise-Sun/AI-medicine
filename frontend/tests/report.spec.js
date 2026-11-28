@@ -72,9 +72,15 @@ function buildEegExplanation() {
     top_positive: [
       feature('C3_beta_rel', 'C3 · beta 相对功率', 0.31, 1.2, 0.12),
       feature('T3_beta_rel', 'T3 · beta 相对功率', 0.28, 0.9, 0.08),
+      feature('Cz_theta_rel', 'Cz · theta 相对功率', 0.19, 0.7, 0.06),
+      feature('Pz_theta_rel', 'Pz · theta 相对功率', 0.16, 0.5, 0.05),
+      feature('F7_beta_rel', 'F7 · beta 相对功率', 0.21, 0.4, 0.04),
     ],
     top_negative: [
       feature('Fp1_alpha_rel', 'Fp1 · alpha 相对功率', 0.19, -1.1, -0.09),
+      feature('O2_alpha_rel', 'O2 · alpha 相对功率', 0.15, -0.8, -0.06),
+      feature('T6_alpha_rel', 'T6 · alpha 相对功率', 0.14, -0.6, -0.05),
+      feature('O1_delta_rel', 'O1 · delta 相对功率', 0.12, -0.4, -0.04),
     ],
     band_contributions: { delta: 0.1, theta: -0.2, alpha: 0.3, beta: -0.1 },
     channel_contributions: { C3: 0.2, Fp1: -0.1 },
@@ -198,6 +204,7 @@ function buildResult() {
         n_scalp_channels_used: 19,
         n_epochs_clean: 150,
         n_epochs_total: 150,
+        epoch_sec: 2,
         artifact_fraction: 0,
         duration_sec: 300,
       },
@@ -262,21 +269,17 @@ beforeEach(() => {
 })
 
 describe('ReportView（综合报告页）', () => {
-  it('报告包含研究性分析与五项原始可视化，共 9 个区块', async () => {
+  it('报告整合为 5 个主要区域，原有可视化全部保留', async () => {
     const wrapper = await mountReport()
     const sections = wrapper.findAll('[data-test^="section-"]')
     expect(sections.map((s) => s.attributes('data-test'))).toEqual([
       'section-summary',
       'section-voice-analysis',
       'section-eeg-analysis',
-      'section-cross-modal',
-      'section-voice-waveform',
-      'section-voice-spectrogram',
-      'section-eeg-waveform',
-      'section-eeg-bandpower',
+      'section-visualization',
       'section-limitations',
     ])
-    expect(sections).toHaveLength(9)
+    expect(sections).toHaveLength(5)
   })
 
   it('研究性分析展示特征贡献、假设性配对标识与局限性', async () => {
@@ -284,10 +287,10 @@ describe('ReportView（综合报告页）', () => {
     expect(wrapper.find('[data-test="analysis-observations"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="contributions-eeg-mdd"]').text()).toContain('C3 · beta 相对功率')
     expect(wrapper.find('[data-test="eeg-band-contributions"]').text()).toContain('alpha')
-    expect(wrapper.find('[data-test="eeg-analysis-summary"]').text()).toContain('archive_MDD')
+    expect(wrapper.find('[data-test="section-eeg-analysis"]').text()).toContain('archive_MDD')
     expect(wrapper.find('[data-test="pairing-warning"]').text()).toContain('假设性双模态配对')
-    expect(wrapper.find('[data-test="cross-modal-cannot"]').text()).toContain('不能把 PT 与 archive_MDD')
-    expect(wrapper.find('[data-test="limitations-list"]').text()).toContain('档案字段')
+    expect(wrapper.find('[data-test="pairing-warning"]').text()).toContain('不生成疾病概率')
+    expect(wrapper.find('[data-test="section-limitations"]').text()).toContain('标签空间')
     expect(wrapper.find('[data-test="disclaimer"]').text()).toContain('不构成临床诊断')
     // 不生成任何未经支持的个体化临床判断
     expect(wrapper.text()).not.toContain('可能患有')
@@ -326,14 +329,35 @@ describe('ReportView（综合报告页）', () => {
     const text = wrapper.text()
     expect(wrapper.find('[data-test="voice-waveform-placeholder"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="voice-spectrogram-placeholder"]').exists()).toBe(true)
-    expect(wrapper.find('[data-test="section-voice-waveform"] svg').exists()).toBe(false)
-    expect(wrapper.find('[data-test="section-voice-spectrogram"] canvas').exists()).toBe(false)
+    expect(wrapper.find('[data-test="chart-voice-waveform"] svg').exists()).toBe(false)
+    expect(wrapper.find('[data-test="chart-voice-spectrogram"] canvas').exists()).toBe(false)
     expect(text).toContain('语音模块暂未就绪')
     expect(wrapper.find('[data-test="partial-banner"]').exists()).toBe(true)
     // 语音卡片不得出现分数
     expect(wrapper.find('[data-test="result-card-voice"] [data-test="model-score"]').exists()).toBe(
       false,
     )
+  })
+
+  it('贡献默认 Top 3 并可展开全部；图表分组可收起；EEG 时长口径正确', async () => {
+    const wrapper = await mountReport()
+    const eegBox = wrapper.find('[data-test="contributions-eeg-mdd"]')
+    expect(eegBox.findAll('.contribution-item')).toHaveLength(5)
+    const more = eegBox.find('[data-test="toggle-more"]')
+    expect(more.exists()).toBe(true)
+    expect(more.text()).toContain('显示全部 5')
+    await more.trigger('click')
+    expect(eegBox.find('[data-test="toggle-more"]').text()).toContain('收起')
+
+    const voiceToggle = wrapper.find('[data-test="toggle-voice-charts"]')
+    expect(voiceToggle.text()).toContain('收起语音图表')
+    await voiceToggle.trigger('click')
+    expect(wrapper.find('[data-test="toggle-voice-charts"]').text()).toContain('展开语音图表')
+
+    const duration = wrapper.find('[data-test="eeg-duration"]').text()
+    expect(duration).toContain('300')
+    expect(duration).toContain('前 10 秒')
+    expect(duration).toContain('2 秒干净分段')
   })
 
   it('不泄露内部受试者编号、文件路径、JSON 或 API 信息', async () => {
@@ -353,8 +377,8 @@ describe('ReportView（综合报告页）', () => {
     const text = wrapper.text()
     expect(wrapper.find('[data-test="result-card-voice"]').exists()).toBe(true)
     expect(wrapper.find('[data-test="result-card-eeg"]').exists()).toBe(true)
-    expect(text).toContain('两项结果来自不同数据来源与不同标签空间')
-    expect(text).toContain('不生成综合患病概率')
+    expect(text).toContain('两模型来自不同数据集与标签空间')
+    expect(text).toContain('不生成疾病概率、联合概率或临床诊断结论')
     // 不出现任何“综合患病概率 = 数值”式的融合输出
     expect(text).not.toMatch(/综合患病概率\s*[:：=]\s*\d/)
   })
@@ -414,12 +438,12 @@ describe('ReportView（综合报告页）', () => {
       source_note: 'Androids V2',
     }
     const wrapper = await mountReport(result)
-    expect(wrapper.find('[data-test="section-voice-waveform"] svg').exists()).toBe(true)
-    expect(wrapper.find('[data-test="section-voice-spectrogram"] canvas').exists()).toBe(true)
+    expect(wrapper.find('[data-test="chart-voice-waveform"] svg').exists()).toBe(true)
+    expect(wrapper.find('[data-test="chart-voice-spectrogram"] canvas').exists()).toBe(true)
     expect(wrapper.find('[data-test="voice-waveform-placeholder"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="result-card-voice"] [data-test="model-score"]').text()).toBe('63.2')
     expect(wrapper.find('[data-test="contributions-pt"]').text()).toContain('MFCC 4 均值')
-    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(9)
+    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(5)
   })
 
   it('无结果时给出明确空状态而非伪造报告', async () => {
