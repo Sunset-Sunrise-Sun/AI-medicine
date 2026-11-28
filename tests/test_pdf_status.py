@@ -97,6 +97,27 @@ class ChartAcceptanceStatusTests(unittest.TestCase):
         self.assertEqual(result["eeg_multi_lead_waveform"]["status"], "FAIL")
         self.assertEqual(result["partial_report_pdf"]["status"], "FAIL")
 
+    def test_full_report_scenario(self):
+        result = classify_chart_acceptance(
+            summary_cards_ok=True,
+            eeg_waveform_text_evidence=True,
+            eeg_band_power_text_evidence=True,
+            voice_waveform_placeholder=False,
+            voice_spectrogram_placeholder=False,
+            base_checks_ok=True,
+            report_scenario="full",
+            voice_waveform_text_evidence=True,
+            voice_spectrogram_text_evidence=True,
+        )
+        self.assertEqual(result["voice_waveform"]["status"], "TEXT_EVIDENCE_PRESENT")
+        self.assertEqual(result["voice_spectrogram"]["status"], "TEXT_EVIDENCE_PRESENT")
+        self.assertEqual(result["partial_report_pdf"]["status"], "NOT_VERIFIED")
+        self.assertEqual(result["full_report_pdf"]["status"], "PASS_TEXT_EVIDENCE")
+        self.assertEqual(result["both_modules_success_pdf"]["status"], "PASS_TEXT_EVIDENCE")
+        # still never a plain PASS from text checks
+        self.assertNotEqual(result["voice_waveform"]["status"], "PASS")
+        self.assertNotEqual(result["voice_spectrogram"]["status"], "PASS")
+
     def test_voice_charts_are_never_pass(self):
         for wave in (True, False):
             for spec in (True, False):

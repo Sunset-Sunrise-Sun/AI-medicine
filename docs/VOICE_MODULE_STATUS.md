@@ -1,9 +1,34 @@
-# 语音模块（Task B）Round 1 状态报告
+# 语音模块（Task B）状态报告
+
+- 版本：Round 4（真实接入完成；Round 1 历史记录保留在下方）
+- 日期：2026-11-28
+- 结论：**语音 V2 模型与 5 份真实 WAV 已接入；真实推理、前后端展示、PDF 与端到端验收通过。** 标签仅 PT/HC，不是 MDD 专项分类器，不是临床诊断工具。
+
+## Round 4（当前）：V2 模型与真实样本已交付并接入
+
+| 项目 | 实测值 |
+|---|---|
+| 模型文件 | `models/voice/androids_model_v2.pkl`（3,037 B，本地，Git 忽略） |
+| SHA-256 | `2ce1b194b2fe0cbdd0fc6d3260961b9c6b78e04ce81cf5a405b3ecd8285d683c`（与交付值一致） |
+| 文件结构 | `dict{model, columns, report}`；Pipeline = `SimpleImputer(add_indicator=True, strategy="median")` → `StandardScaler` → `LogisticRegression(C=0.1, class_weight="balanced", max_iter=2000, solver="lbfgs")` |
+| 特征维度 | 21；`voice_screen.features()` 实测输出 `(21,)`、全部有限；模型 `columns=[0..20]` 与特征顺序一致 |
+| 类别映射 | V2 训练代码：HC=0、PT=1；`predict_proba(...)[:, 1]` 为 P(PT)，分数 0–100，`≥50` 判 PT |
+| 运行环境 | Python 3.14.7 / numpy 2.5.3 / sklearn 1.9.1（模型记录 1.9.0，仅 `InconsistentVersionWarning`，真实推理链路已实测） |
+| 样本 | 5 份真实 WAV（16-bit PCM / 单声道 / 44.1 kHz，39.8–51.1 s）；公开名为「语音样本 01–05」 |
+| 真实推理 | 5/5 成功；4/5 与内部标签一致；Voice-03 有削波风险（0.078% 样本满幅），保留原始文件并显示警告 |
+| 集成 | 后端 API、前端三页面、完整报告 PDF（3 页）、真实浏览器 E2E 全部通过 |
+| 测试 | 后端 23 passed（含 5 份真实语音）；前端 20 passed + 1 skipped；PDF 逻辑 16 passed |
+| 数据安全 | WAV / PKL / ZIP / 内部映射只保存在本地并通过 `.gitignore` 排除，未提交 GitHub |
+
+公开文档不列出原始文件名、受试者编号与逐样本真实标签；映射仅保存在本地
+`data/voice/internal_mapping.json`。前端只显示「语音样本 01–05」。
+
+## 历史：Round 1 状态（当时资源未交付）
 
 - 版本：Round 1（研究演示原型）
 - 日期：2026-11-28
 - 负责人：voice-engineer（仅负责语音模块）
-- 结论：**代码可在本机导入与运行；已训练模型文件缺失、5 份演示 WAV 缺失 → 单 WAV 真实预测 BLOCKED。全过程未伪造任何预测、分数或音频。**
+- 当时结论：**代码可在本机导入与运行；已训练模型文件缺失、5 份演示 WAV 缺失 → 单 WAV 真实预测 BLOCKED。全过程未伪造任何预测、分数或音频。**（该状态已被 Round 4 取代）
 
 > 本文件所有 PASS 均对应本轮实际执行的命令；未执行或无法证实的条目明确标为 NOT VERIFIED。
 > 本模块标签仅为 **PT / HC**（Androids 混合患者组 vs 健康对照），不是单相 MDD 分类器，不是临床诊断工具。

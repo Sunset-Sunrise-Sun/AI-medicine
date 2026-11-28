@@ -128,13 +128,18 @@ def main() -> int:
             }
         )
 
-    # invalid sample id -> module failure, no crash
+    # invalid sample id -> EEG module failure, no crash.  Voice may succeed or
+    # fail depending on whether its resources are delivered, so the overall
+    # status is scenario-aware and both module statuses are recorded.
     status, body = request(args.api, "/api/analyze", {"eeg_sample_id": "EEG-99"})
+    voice_status = body.get("voice", {}).get("status")
+    expected_overall = "partial" if voice_status == "success" else "failed"
     invalid_ok = (
         status == 200
         and body.get("eeg", {}).get("status") == "failed"
         and body.get("eeg", {}).get("error", {}).get("code") == "SAMPLE_NOT_FOUND"
-        and body.get("overall_status") == "failed"
+        and body.get("overall_status") == expected_overall
+        and voice_status in {"success", "failed"}
     )
     if not invalid_ok:
         failures.append("invalid sample id handling failed")

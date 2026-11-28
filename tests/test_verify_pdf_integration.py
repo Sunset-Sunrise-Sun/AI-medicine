@@ -33,6 +33,7 @@ def make_text(
     spec_placeholder: bool,
     include_required_marker: bool = True,
     drop_channel: str | None = None,
+    voice_full: bool = False,
 ) -> str:
     """Build a report-like text with controllable voice placeholders."""
     parts: list[str] = []
@@ -44,9 +45,14 @@ def make_text(
     parts.append("语音波形图")
     if wave_placeholder:
         parts.append("语音波形图暂不可用")
+    if voice_full:
+        parts.append("相对幅度")
     parts.append("语音频谱图")
     if spec_placeholder:
         parts.append("语音频谱图暂不可用")
+    if voice_full:
+        parts.append("纵轴：频率")
+        parts.append("相对 dB")
     parts.append("EEG 多导联波形图")
     parts.extend(ch for ch in vp.EEG_CHANNELS if ch != drop_channel)
     parts.extend(["EEG 四频段功率图", "Delta Theta Alpha Beta"])
@@ -226,6 +232,36 @@ class VerifyPdfIntegrationTests(unittest.TestCase):
         self.assertFalse(report["all_pass"])
         self.assert_scope_matches_partial(report)
         self.assertIn("partial-report automated acceptance: FAIL.", report["all_pass_scope"])
+
+    def test_case7_full_report_with_voice_charts(self):
+        report = run_verify(
+            make_text(
+                wave_placeholder=False,
+                spec_placeholder=False,
+                voice_full=True,
+            )
+        )
+        self.assertEqual(report["report_scenario"], "full")
+        for key in VOICE_CHECK_KEYS:
+            self.assertIn(key, report["checks"])
+        self.assertFalse(report["checks"]["voice_waveform_placeholder"]["pass"])
+        self.assertFalse(report["checks"]["voice_spectrogram_placeholder"]["pass"])
+        self.assertFalse(report["checks"]["voice_placeholders_present"]["pass"])
+        self.assertTrue(report["checks"]["voice_waveform_text_evidence"]["pass"])
+        self.assertTrue(report["checks"]["voice_spectrogram_text_evidence"]["pass"])
+
+        ca = report["chart_acceptance"]
+        self.assertEqual(ca["voice_waveform"]["status"], "TEXT_EVIDENCE_PRESENT")
+        self.assertEqual(ca["voice_spectrogram"]["status"], "TEXT_EVIDENCE_PRESENT")
+        self.assertEqual(ca["partial_report_pdf"]["status"], "NOT_VERIFIED")
+        self.assertEqual(ca["full_report_pdf"]["status"], "PASS_TEXT_EVIDENCE")
+        self.assertEqual(ca["both_modules_success_pdf"]["status"], "PASS_TEXT_EVIDENCE")
+        self.assertTrue(report["all_pass"])
+        self.assertIn("report scenario=full", report["all_pass_scope"])
+        self.assertIn(
+            "full-report automated acceptance: PASS_TEXT_EVIDENCE.",
+            report["all_pass_scope"],
+        )
 
     def test_voice_charts_are_never_pass(self):
         for wave in (True, False):

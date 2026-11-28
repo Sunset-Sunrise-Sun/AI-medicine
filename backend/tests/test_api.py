@@ -73,14 +73,36 @@ def test_samples_eeg_five_public_entries():
     _assert_no_leak(body)
 
 
-def test_samples_voice_not_ready_has_no_fake_samples():
+def test_samples_voice_ready_lists_five_public_entries():
+    body = client.get("/api/samples").json()
+    voice = body["voice"]
+    assert voice["ready"] is True
+    assert voice["status"] == "ready"
+    assert voice["message"] is None
+    ids = [s["sample_id"] for s in voice["samples"]]
+    assert ids == ["VOICE-01", "VOICE-02", "VOICE-03", "VOICE-04", "VOICE-05"]
+    for item in voice["samples"]:
+        assert item["display_name"].startswith("语音样本")
+        # public fields only: no filename, true label, subject id or path
+        assert set(item) == {"sample_id", "display_name", "description"}
+    _assert_no_leak(body)
+
+
+def test_samples_voice_not_ready_shape_when_resources_missing(monkeypatch):
+    """Simulated missing resources: the not-ready shape must stay contract-compatible."""
+    from backend.app import main as backend_main
+
+    monkeypatch.setattr(
+        backend_main.registry,
+        "voice_status",
+        lambda: {"ready": False, "n_samples": 0, "message": "语音模块暂未就绪", "reasons": ["MODEL_MISSING"]},
+    )
     body = client.get("/api/samples").json()
     voice = body["voice"]
     assert voice["ready"] is False
     assert voice["status"] == "not_ready"
     assert voice["message"] == "语音模块暂未就绪"
     assert voice["samples"] == []
-    _assert_no_leak(body)
 
 
 # ----------------------------------------------------------------- analyze
@@ -89,7 +111,7 @@ def test_analyze_eeg_real_inference_matches_round1(sample_id: str):
     resp = client.post("/api/analyze", json={"eeg_sample_id": sample_id})
     assert resp.status_code == 200
     body = resp.json()
-    assert body["overall_status"] == "partial", "voice missing => partial result"
+    assert body["overall_status"] == "complete", "voice resources are now present"
     eeg = body["eeg"]
     assert eeg["status"] == "success"
     assert eeg["module"] == "eeg"
@@ -106,18 +128,66 @@ def test_analyze_eeg_real_inference_matches_round1(sample_id: str):
     assert len(viz["band_powers"]["channel_order"]) == 19
     assert eeg["quality"]["n_scalp_channels_used"] == 19
     assert "不是患病概率" in eeg["score_description"] or "不是" in eeg["score_description"]
+    # the same request also runs the real voice module
+    assert body["voice"]["status"] == "success"
+    assert body["voice"]["predicted_label"] in {"PT", "HC"}
     # no fabricated success shape leaks
     _assert_no_leak(body)
 
 
-def test_analyze_voice_not_ready_returns_contract_failure():
+def _assert_voice_success_contract(voice: dict) -> None:
+    from src.common.contract import validate_result
+
+    assert voice["status"] == "success", voice.get("error")
+    assert voice["module"] == "voice"
+    assert voice["predicted_label"] in {"PT", "HC"}
+    assert isinstance(voice["model_score"], float)
+    assert 0.0 <= voice["model_score"] <= 100.0
+    assert "不是患病概率" in voice["score_description"]
+    quality = voice["quality"]
+    for key in ("duration_sec", "sample_rate", "rms_dbfs", "clipping_ratio", "notes"):
+        assert key in quality, f"voice quality missing contract key {key}"
+    viz = voice["visualization"]
+    wave = viz["waveform"]
+    assert len(wave["times_sec"]) > 0 and len(wave["amplitude"]) == len(wave["times_sec"])
+    spec = viz["spectrogram"]
+    assert len(spec["freqs_hz"]) > 0 and len(spec["times_sec"]) > 0
+    assert len(spec["power_db"]) == len(spec["freqs_hz"])
+    assert all(len(row) == len(spec["times_sec"]) for row in spec["power_db"])
+    assert validate_result(voice) == []
+
+
+@pytest.mark.parametrize("voice_id", ["VOICE-01", "VOICE-02", "VOICE-03", "VOICE-04", "VOICE-05"])
+def test_analyze_voice_real_inference_all_five(voice_id: str):
+    resp = client.post(
+        "/api/analyze",
+        json={"eeg_sample_id": "EEG-01", "voice_sample_id": voice_id},
+    )
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["overall_status"] == "complete"
+    assert body["eeg"]["status"] == "success"
+    _assert_voice_success_contract(body["voice"])
+    assert body["voice"]["sample_id"] == voice_id
+
+
+def test_analyze_voice_not_ready_path_reported(monkeypatch):
+    """Simulated missing voice resources: failed contract, EEG unaffected."""
+    from backend.app import services
+
+    monkeypatch.setattr(
+        services,
+        "voice_status",
+        lambda: {"ready": False, "n_samples": 0, "message": "语音模块暂未就绪", "reasons": ["MODEL_MISSING"]},
+    )
     body = client.post("/api/analyze", json={"eeg_sample_id": "EEG-01"}).json()
     voice = body["voice"]
     assert voice["status"] == "failed"
     assert voice["error"]["code"] == "MODEL_MISSING"
     assert voice["predicted_label"] is None
     assert voice["model_score"] is None
-    assert "暂未就绪" in voice["error"]["message"]
+    assert body["eeg"]["status"] == "success"
+    assert body["overall_status"] == "partial"
 
 
 def test_analyze_unknown_eeg_sample_fails_without_crashing():
@@ -126,8 +196,9 @@ def test_analyze_unknown_eeg_sample_fails_without_crashing():
     body = resp.json()
     assert body["eeg"]["status"] == "failed"
     assert body["eeg"]["error"]["code"] == "SAMPLE_NOT_FOUND"
-    assert body["overall_status"] == "failed"
-    assert body["voice"]["status"] == "failed"
+    # voice still succeeds; the failed module does not overwrite the other one
+    assert body["voice"]["status"] == "success"
+    assert body["overall_status"] == "partial"
 
 
 def test_analyze_rejects_missing_eeg_id():
@@ -269,8 +340,15 @@ def test_module_timeout_is_isolated(monkeypatch):
     assert elapsed < 0.8, f"timeout did not return promptly ({elapsed:.3f}s)"
 
 
-def test_both_modules_fail_gives_failed_overall():
-    # invalid EEG sample + voice resources missing -> both modules failed
+def test_both_modules_fail_gives_failed_overall(monkeypatch):
+    """Simulated voice outage + invalid EEG sample -> both failed."""
+    from backend.app import services
+
+    monkeypatch.setattr(
+        services,
+        "voice_status",
+        lambda: {"ready": False, "n_samples": 0, "message": "语音模块暂未就绪", "reasons": ["MODEL_MISSING"]},
+    )
     body = client.post("/api/analyze", json={"eeg_sample_id": "EEG-99"}).json()
     assert body["eeg"]["status"] == "failed"
     assert body["voice"]["status"] == "failed"

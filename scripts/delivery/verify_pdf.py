@@ -65,6 +65,12 @@ VOICE_SPECTROGRAM_PLACEHOLDER = "语音频谱图暂不可用"
 EEG_WAVEFORM_HEADING = "EEG 多导联波形图"
 EEG_BAND_POWER_HEADING = "EEG 四频段功率图"
 
+#: Text that only exists when the real voice charts are rendered (axis/caption
+#: text); used as *text evidence* for a full report, never as chart PASS.
+VOICE_WAVEFORM_AXIS_TEXT = "相对幅度"
+VOICE_SPECTROGRAM_AXIS_TEXT = "纵轴：频率"
+VOICE_SPECTROGRAM_CAPTION_TEXT = "相对 dB"
+
 REQUIRED_MARKERS = [
     "综合分析报告",
     "综合摘要结果",
@@ -95,6 +101,9 @@ _NOT_BASE_CHECKS = {
     "voice_waveform_placeholder",
     "voice_spectrogram_placeholder",
     "voice_placeholders_present",
+    "voice_waveform_text_evidence",
+    "voice_spectrogram_text_evidence",
+    "voice_render_scenario",
     "voice_real_charts_not_claimed",
     "chart_acceptance_semantics",
 }
@@ -228,6 +237,54 @@ def verify_pdf(
         "voice chart placeholders are recorded as BLOCKED/NOT_VERIFIED, never real-chart PASS",
     )
 
+    # Voice chart text evidence (axis/caption text) distinguishes a real full
+    # report from a partial report; this is still text evidence, never PASS.
+    voice_wave_text_evidence = VOICE_WAVEFORM_AXIS_TEXT in full_text
+    voice_spec_text_evidence = (
+        VOICE_SPECTROGRAM_AXIS_TEXT in full_text
+        or VOICE_SPECTROGRAM_CAPTION_TEXT in full_text
+    )
+    check(
+        "voice_waveform_text_evidence",
+        voice_wave_text_evidence,
+        {
+            "marker": VOICE_WAVEFORM_AXIS_TEXT,
+            "scope": "axis text present in PDF text; drawing confirmed by rendered pages",
+        },
+    )
+    check(
+        "voice_spectrogram_text_evidence",
+        voice_spec_text_evidence,
+        {
+            "markers": [VOICE_SPECTROGRAM_AXIS_TEXT, VOICE_SPECTROGRAM_CAPTION_TEXT],
+            "scope": "axis/caption text present in PDF text; drawing confirmed by rendered pages",
+        },
+    )
+
+    both_placeholders = voice_wave_placeholder and voice_spec_placeholder
+    no_placeholders = (not voice_wave_placeholder) and (not voice_spec_placeholder)
+    if both_placeholders:
+        report_scenario = "partial"
+    elif no_placeholders and voice_wave_text_evidence and voice_spec_text_evidence:
+        report_scenario = "full"
+    else:
+        report_scenario = "inconsistent"
+    check(
+        "voice_render_scenario",
+        report_scenario != "inconsistent",
+        {
+            "scenario": report_scenario,
+            "placeholders": {
+                "waveform": voice_wave_placeholder,
+                "spectrogram": voice_spec_placeholder,
+            },
+            "text_evidence": {
+                "waveform": voice_wave_text_evidence,
+                "spectrogram": voice_spec_text_evidence,
+            },
+        },
+    )
+
     # ---------------------------------------------------- headings are not charts
     headings_present = all(
         marker in full_text
@@ -270,29 +327,38 @@ def verify_pdf(
         voice_waveform_placeholder=voice_wave_placeholder,
         voice_spectrogram_placeholder=voice_spec_placeholder,
         base_checks_ok=base_checks_ok,
+        report_scenario=report_scenario,
+        voice_waveform_text_evidence=voice_wave_text_evidence,
+        voice_spectrogram_text_evidence=voice_spec_text_evidence,
     )
     wave_status = chart_acceptance["voice_waveform"]["status"]
     spec_status = chart_acceptance["voice_spectrogram"]["status"]
+    partial_status = chart_acceptance["partial_report_pdf"]["status"]
+    full_status = chart_acceptance["full_report_pdf"]["status"]
     check(
         "chart_acceptance_semantics",
         wave_status != "PASS" and spec_status != "PASS",
         {
             "voice_statuses": {"waveform": wave_status, "spectrogram": spec_status},
             "rule": (
-                "voice charts are BLOCKED (placeholder) or NOT_VERIFIED "
-                "(no placeholder, unproven); never PASS from text checks"
+                "voice charts are BLOCKED (placeholder) or NOT_VERIFIED/TEXT_EVIDENCE "
+                "(no placeholder); never PASS from text checks"
             ),
         },
     )
 
-    ok = all(item["pass"] for item in checks.values())
+    scenario_ok = (report_scenario == "partial" and both_placeholders) or (
+        report_scenario == "full" and voice_wave_text_evidence and voice_spec_text_evidence
+    )
+    ok = base_checks_ok and scenario_ok
     all_pass_scope = (
         "automated text/geometry checks only; real chart drawing must be confirmed by "
         "rendered page images. "
+        f"report scenario={report_scenario}; "
         f"voice waveform={wave_status}, voice spectrogram={spec_status}; "
-        "voice charts are never PASS from text checks. "
-        f"partial-report automated acceptance: "
-        f"{chart_acceptance['partial_report_pdf']['status']}."
+        f"partial-report automated acceptance: {partial_status}. "
+        f"full-report automated acceptance: {full_status}. "
+        "voice charts are never PASS from text checks."
     )
     report = {
         "pdf": str(pdf_path),
@@ -302,6 +368,7 @@ def verify_pdf(
         "pages": page_sizes,
         "page_text_lengths": [len(t.strip()) for t in pages_text],
         "cjk_chars": len(CJK.findall(full_text)),
+        "report_scenario": report_scenario,
         "checks": checks,
         "chart_acceptance": chart_acceptance,
         "all_pass": ok,

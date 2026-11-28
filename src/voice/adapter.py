@@ -210,6 +210,17 @@ def inspect_wav(path: str | os.PathLike[str]) -> dict[str, Any]:
         )
 
     duration_s = frames / float(sample_rate)
+    # Display/quality statistics are computed from the same WAV samples.
+    import array
+
+    samples = array.array("h")
+    samples.frombytes(raw[: len(raw) - (len(raw) % 2)])
+    total = len(samples)
+    clipped = sum(1 for value in samples if abs(value) >= 32767)
+    square_sum = sum(float(value) * float(value) for value in samples)
+    rms_linear = (square_sum / total) ** 0.5 / 32768.0 if total else 0.0
+    peak_linear = (max((abs(v) for v in samples), default=0)) / 32768.0
+
     return {
         "path": str(candidate),
         "sample_rate_hz": int(sample_rate),
@@ -220,6 +231,10 @@ def inspect_wav(path: str | os.PathLike[str]) -> dict[str, Any]:
         "duration_s": round(duration_s, 3),
         "is_16bit_pcm": sample_width == 2,
         "meets_5s": duration_s >= MIN_DURATION_S,
+        "rms_linear": round(float(rms_linear), 6),
+        "peak_linear": round(float(peak_linear), 6),
+        "clipping_ratio": round(clipped / total, 6) if total else 0.0,
+        "clipped_samples": int(clipped),
     }
 
 
@@ -273,6 +288,7 @@ def build_visualization(
     t_s: list[float] = []
     low: list[float] = []
     high: list[float] = []
+    amplitude: list[float] = []
     for i in range(point_count):
         start, end = int(edges[i]), int(edges[i + 1])
         if end <= start:
@@ -281,12 +297,17 @@ def build_visualization(
         t_s.append(round((start + end) / 2.0 / sample_rate, 4))
         low.append(round(float(block.min()), 4))
         high.append(round(float(block.max()), 4))
+        amplitude.append(round(float(block[len(block) // 2]), 4))
 
     waveform = {
+        # Contract keys (frontend VoiceWaveformChart reads times_sec/amplitude)
+        "sample_rate_hz": sample_rate,
+        "times_sec": t_s,
+        "amplitude": amplitude,
+        # Extra display helpers (real envelope of the same WAV)
         "t_s": t_s,
         "min": low,
         "max": high,
-        "sample_rate_hz": sample_rate,
         "duration_s": round(duration_s, 3),
         "note": VIS_NOTE,
     }
@@ -328,9 +349,13 @@ def build_visualization(
     t_frames = [round(float(start + window / 2) / sample_rate, 4) for start in starts]
 
     spectrogram = {
+        # Contract keys (frontend SpectrogramChart reads these exact names)
+        "freqs_hz": freq_hz,
+        "times_sec": t_frames,
+        "power_db": [[round(float(v), 2) for v in pooled[row]] for row in range(bins)],
+        # Extra metadata
         "t_s": t_frames,
         "freq_hz": freq_hz,
-        "power_db": [[round(float(v), 2) for v in pooled[row]] for row in range(bins)],
         "orientation": "rows=frequency, cols=time",
         "window_samples": window,
         "note": VIS_NOTE,
@@ -572,19 +597,52 @@ def predict_wav(
 
 
 def _quality_block(payload: dict[str, Any], audio: dict[str, Any]) -> dict[str, Any]:
-    """Merge V2's own audio_quality report with the probed WAV header."""
+    """Merge V2's own audio_quality report with the probed WAV header.
+
+    Returns both the frozen-contract quality keys used by the frontend
+    (``duration_sec``, ``sample_rate``, ``rms_dbfs``, ``clipping_ratio``, ...)
+    and the member's raw linear values for auditability.
+    """
     report = payload.get("audio_quality")
     report = dict(report) if isinstance(report, dict) else {}
     warnings = list(report.get("warnings") or [])
+    rms_linear = report.get("rms")
+    if rms_linear is None:
+        rms_linear = audio.get("rms_linear")
+    peak_linear = report.get("peak")
+    if peak_linear is None:
+        peak_linear = audio.get("peak_linear")
+
+    def to_dbfs(value: Any) -> float | None:
+        import math
+
+        try:
+            number = float(value)
+        except (TypeError, ValueError):
+            return None
+        if number <= 0:
+            return None
+        return round(20.0 * math.log10(number), 2)
+
+    duration = report.get("duration_s", audio["duration_s"])
     return {
         "status": "warning" if warnings else "ok",
         "warnings": warnings,
-        "duration_s": report.get("duration_s", audio["duration_s"]),
-        "rms": report.get("rms"),
-        "peak": report.get("peak"),
-        "sample_rate_hz": audio["sample_rate_hz"],
+        "notes": warnings,
+        # Contract keys (frontend ModuleResultCard reads these)
+        "duration_sec": duration,
+        "sample_rate": audio["sample_rate_hz"],
         "channels": audio["channels"],
         "bit_depth": audio["bit_depth"],
+        "rms_dbfs": to_dbfs(rms_linear),
+        "peak_dbfs": to_dbfs(peak_linear),
+        "clipping_ratio": audio.get("clipping_ratio", 0.0),
+        "clipped_samples": audio.get("clipped_samples", 0),
+        # Raw member/analysis values kept for auditability
+        "duration_s": duration,
+        "rms": rms_linear,
+        "peak": peak_linear,
+        "sample_rate_hz": audio["sample_rate_hz"],
         "gate": "androids_screen_v2.quality: 16-bit PCM, >=5s, rms>=0.005",
     }
 
