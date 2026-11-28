@@ -156,7 +156,7 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
 | 项目 | 值 |
 |---|---|
 | 起始 HEAD | `96749238549b07b95d969485c82fecc3bc23c0d4` |
-| 微修实现提交（含本报告占位版本） | `__IMPL_SHA__` |
+| 微修实现提交（含本报告占位版本） | `a3f793dc390f0629c3fae753a671649b3a805fb4` |
 | 本报告回填提交 | 本次提交（HEAD 以远程分支为准） |
 | 远程 HEAD | `__REMOTE_SHA__` |
 
