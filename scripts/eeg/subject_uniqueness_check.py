@@ -4,7 +4,7 @@ Why this exists
 ---------------
 The dataset's own README states that it contains "34 participants (19 healthy
 controls and 15 MDD patients)", that the BIDS conversion produced 64 participant
-IDs, and that "one participant (MDD S15) had two separate recording sessions".
+IDs, and that "one MDD participant had two separate recording sessions".
 A 2026 review of this archive reports 53 unique participants after deduplication
 and quality control.  Therefore a participant ID is NOT guaranteed to be a unique
 natural person.
@@ -157,7 +157,7 @@ def main() -> int:
         "dataset_statements": {
             "nemar_readme_intro": "34 participants (19 healthy controls and 15 MDD patients)",
             "nemar_readme_duplicate_note": (
-                "One participant (MDD S15) had two separate recording sessions, "
+                "One MDD participant had two separate recording sessions, "
                 "resulting in duplicate recordings for this subject."
             ),
             "nemar_auto_report_participants": 64,

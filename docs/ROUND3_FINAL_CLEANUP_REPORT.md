@@ -30,21 +30,24 @@
 |---|---:|---:|
 | `README.md` | +2 | −8 |
 | `backend/tests/test_api.py` | +1 | −2 |
-| `docs/ROUND1_REPORT.md` | +12 | −17 |
+| `docs/ROUND1_REPORT.md` | +13 | −18 |
 | `docs/ROUND2_IMPLEMENTATION_REPORT.md` | +1 | −1 |
 | `docs/ROUND3_ACCEPTANCE_REPORT.md` | +21 | −6 |
 | `docs/ROUND3_IMPLEMENTATION_REPORT.md` | +22 | −4 |
 | `docs/VOICE_MODULE_STATUS.md` | +7 | −8 |
-| `docs/ROUND3_FINAL_CLEANUP_REPORT.md`（本报告） | +204 | −0 |
+| `docs/ROUND3_FINAL_CLEANUP_REPORT.md`（本报告） | +213 | −0 |
 | `reports/voice_round1_status.md` | +7 | −7 |
 | `frontend/tests/report.spec.js` | +1 | −1 |
 | `scripts/delivery/__init__.py`（新增） | +1 | −0 |
 | `scripts/delivery/pdf_status.py`（新增） | +102 | −0 |
-| `scripts/delivery/verify_pdf.py` | +165 | −26 |
+| `scripts/delivery/verify_pdf.py` | +222 | −41 |
+| `scripts/eeg/subject_uniqueness_check.py` | +2 | −2 |
 | `scripts/eeg/predict_one.py` | +1 | −1 |
 | `tests/test_eeg_pipeline.py` | +2 | −1 |
 | `tests/test_pdf_status.py`（新增） | +113 | −0 |
-| **合计（16 个文件）** | **+662** | **−82** |
+| `tests/test_verify_pdf_integration.py`（新增） | +218 | −0 |
+| `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（新增） | +186 | −0 |
+| **合计（19 个文件）** | **+1136** | **−100** |
 
 > 说明：以上数字来自 `git diff --numstat 4a4f2de..HEAD`（与 GitHub Compare 同源）；本报告为新增文件，其「新增」等于最终行数。
 
@@ -93,23 +96,28 @@
 - 本机盘符命令（`Get-ChildItem` / `Test-Path` 等）统一改为 `$PROJECT_ROOT` / `$HOME` 通用变量；上游 README 示例盘改为文字说明。
 - 保留有实际价值的运行命令与结论（0 个模型/录音、无法重训、不得替代数据）。
 
-### 3.7 `scripts/delivery/verify_pdf.py`（+165/−26）与新增 `scripts/delivery/pdf_status.py`（+102）
+### 3.7 `scripts/delivery/verify_pdf.py` 与新增 `scripts/delivery/pdf_status.py`
 
 - `four_chart_sections` → `chart_section_headings_present`（明确「仅标题，不代表图表已绘制」）。
 - 新增 EEG 文本证据检查：19 电极名、四频段名（`PASS_TEXT_EVIDENCE`）。
-- **语音波形与频谱分别判断**（不再用一个 OR 结果覆盖两项）：有占位 → `BLOCKED`；无占位但不能由文本证明 → `NOT_VERIFIED`（绝不 `PASS`）。
+- **语音波形与频谱分别判断**：有占位 → `BLOCKED`；无占位但不能由文本证明 → `NOT_VERIFIED`（绝不 `PASS`）。
+- **两项占位检查始终创建**（无论 PDF 中是否存在占位）：`voice_waveform_placeholder`、`voice_spectrogram_placeholder` 与聚合检查 `voice_placeholders_present`；任一占位缺失时对应检查失败。
 - **`partial_report_pdf` 不再写死 PASS**：仅当「其他必要自动检查全部通过 + 两个语音占位都存在 + EEG 文本证据齐全」时为 `PASS`；其他必要检查失败为 `FAIL`；其余为 `NOT_VERIFIED`。
 - `both_modules_success_pdf`：两个占位都存在 → `BLOCKED`；否则 `NOT_VERIFIED`（需独立真实语音 PDF）。
+- **`all_pass` 与 `all_pass_scope` 动态生成**：任一语音占位缺失或必要检查失败 → `all_pass=false`；scope 如实写出 `voice waveform=…`、`voice spectrogram=…` 的实际状态，不再固定描述两项均为 BLOCKED。
 - 纯状态映射抽到 `scripts/delivery/pdf_status.py`（无 PDF 依赖），便于单元测试；未引入图像识别或新依赖。
 - 对现有部分报告 PDF 的输出保持：EEG 两图 `PASS_TEXT_EVIDENCE`、语音两项 `BLOCKED`、部分报告 PDF `PASS`、双模块成功 PDF `BLOCKED`、`all_pass=true`。
 
 ### 3.8 测试与示例（非产品功能）
 
 - `scripts/delivery/__init__.py`（新增，1 行）：使交付脚本可被测试导入。
-- `tests/test_pdf_status.py`（新增，7 项）：覆盖「两个占位 / 仅波形占位 / 仅频谱占位 / 无占位 / 其他必要检查失败 / EEG 证据失败 / 语音永不 PASS」。
+- `tests/test_pdf_status.py`（新增，7 项）：覆盖状态映射本身（两占位 / 仅波形 / 仅频谱 / 无占位 / 必要检查失败 / EEG 证据失败 / 语音永不 PASS）。
+- `tests/test_verify_pdf_integration.py`（新增，7 项）：Mock PDF Reader 调用**完整** `verify_pdf()` 流程，覆盖两占位 / 仅波形占位 / 仅频谱占位 / 均无占位 / 必要检查失败 / EEG 证据失败 / 语音永不 PASS，并断言三项占位检查始终存在、`all_pass` 与 `all_pass_scope` 与实际情况一致。
 - `scripts/eeg/predict_one.py`（+1/−1）：示例中的真实受试者路径 → `<participant_id>` 占位符。
 - `tests/test_eeg_pipeline.py`（+2/−1）：重复记录测试由精确断言两个具体编号 → 断言恰好 2 条被排除且不在特征集。
 - `backend/tests/test_api.py`（+1/−2）、`frontend/tests/report.spec.js`（+1/−1）：移除机器专属正则；合成夹具中的具体编号 → 通用占位 `sub-EXAMPLE01`。
+- `docs/ROUND1_REPORT.md`：将上游 README 中的具体参与者代号改为「One MDD participant …」的匿名表述（统计、结论与重复记录处理逻辑不变）。
+- `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（新增）：记录本轮两个 P2 微修与验证。
 
 > 以上均未改变产品代码、模型、算法、数据处理或页面。
 
@@ -162,10 +170,11 @@
 | 命令 | 结果 |
 |---|---|
 | `python -m pytest backend/tests -q` | **17 passed** |
-| `python -m unittest discover -s tests` | **16 passed（OK）** |
+| `python -m unittest discover -s tests` | **30 passed（OK）**：Round 1 16 + 状态单元 7 + 完整流程集成 7 |
 | `cd frontend && npm test` | **20 passed, 1 skipped**（live 用例需 `LIVE_API_BASE`） |
-| `python -m pytest tests/test_pdf_status.py -q` | **7 passed**（新增状态单元测试） |
-| `python scripts/delivery/verify_pdf.py …` | **all_pass=true**；EEG 两图 PASS_TEXT_EVIDENCE、语音两项 BLOCKED、部分报告 PDF PASS、双模块成功 PDF BLOCKED |
+| `python -m pytest tests/test_pdf_status.py -q` | **7 passed**（状态映射单元测试） |
+| `python -m pytest tests/test_verify_pdf_integration.py -q` | **7 passed**（完整 `verify_pdf()` 流程集成测试） |
+| `python scripts/delivery/verify_pdf.py …` | **all_pass=true**；EEG 两图 PASS_TEXT_EVIDENCE、语音两项 BLOCKED、部分报告 PDF PASS、双模块成功 PDF BLOCKED；`all_pass_scope` 动态反映实际状态 |
 
 ---
 
@@ -173,11 +182,11 @@
 
 - 分支：`fix/round3-final-cleanup`（基于 `4a4f2de`）
 - 清理提交：`0875c40a1e923b6e5a07459fac99a16b15da3281`
-- 最终修订提交：本次提交（HEAD 以远程分支为准）
+- 最终修订与微修提交：见 `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（HEAD 以远程分支为准）
 - 冻结方案文档：**未修改**
 - 产品代码（`frontend/src`、`backend/app`、`src/`）：**未修改**
 - 未提交 PDF / EDF / WAV / PKL / JOBLIB / 模型权重 / 受试者映射；`reports/audit/` 仍 Git 忽略
-- `main`、Round 2 分支未修改；未创建或合并 PR
+- `main`、Round 2 分支未修改；仅创建 Draft PR（不合并）
 
 ---
 
@@ -197,6 +206,7 @@
 
 - 验收报告 #13 为 PARTIAL PASS，统计 18 / 1 / 2 / 1 / 0（共 22 项），Round 3 最终结论保持 PARTIAL PASS；
 - `verify_pdf.py` 不再写死 `partial_report_pdf=PASS`，语音波形/频谱分别判定且永不 `PASS`；
+- **最终微修**：公开报告中具体参与者代号已匿名化；`verify_pdf.py` 始终创建两项语音占位检查与聚合检查，`all_pass`/`all_pass_scope` 按实际检查结果动态生成；
 - 逐文件统计与 GitHub Compare 实际 diff 一致；
 - 公开文档无具体受试者编号、内部映射或机器绝对路径；
 - 冻结方案、模型算法、数据处理与产品页面均未改动。

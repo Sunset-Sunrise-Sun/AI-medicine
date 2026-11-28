@@ -7,8 +7,7 @@ What this script CAN prove from the PDF file itself
 * the required report markers exist (title, summary, chart **section headings**,
   data-source / limitation note);
 * EEG text-level evidence is present: 19 channel labels and four band names;
-* when voice resources are missing, both voice **not-ready placeholders** are
-  present right after the voice chart headings;
+* whether each voice **not-ready placeholder** is present (always recorded);
 * forbidden content is absent (export button / dev info / API address / local
   paths / internal subject IDs);
 * PDF metadata + sha256 + rendered page images are recorded for visual review.
@@ -19,8 +18,14 @@ What this script does NOT prove
   heading** is recorded as `chart_section_headings_present`, never as a real
   chart.  Real EEG chart rendering must be confirmed by the rendered page images
   (or manual inspection); this script does not perform image recognition.
-* When the voice module is not ready, the voice waveform / spectrogram are
-  **BLOCKED** (placeholder only) and are never reported as a passing real chart.
+* Voice waveform / spectrogram can never become PASS from text checks.  They are
+  BLOCKED when the not-ready placeholder is present, and NOT_VERIFIED when the
+  placeholder is absent (absence does not prove a real chart).
+
+`all_pass` is the automated acceptance result for a **partial report PDF**
+(EEG verified, voice resources not delivered).  It is false whenever a voice
+placeholder is missing or another required check fails.  It does not mean the
+voice model is complete.
 
 Usage::
 
@@ -85,28 +90,40 @@ FORBIDDEN_PATTERNS = [
     r"NaN",
 ]
 
+#: Checks that are themselves voice/status evidence, not "other required checks".
+_NOT_BASE_CHECKS = {
+    "voice_waveform_placeholder",
+    "voice_spectrogram_placeholder",
+    "voice_placeholders_present",
+    "voice_real_charts_not_claimed",
+    "chart_acceptance_semantics",
+}
+
 
 def _placeholder_after_heading(text: str, heading: str, placeholder: str) -> bool:
     """True when the not-ready placeholder appears inside that chart section."""
     start = text.find(heading)
     if start < 0:
         return False
-    end = text.find("EEG 多导联波形图", start + len(heading))
+    end = text.find(EEG_WAVEFORM_HEADING, start + len(heading))
     if end < 0:
         end = len(text)
     return placeholder in text[start:end]
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--pdf", required=True)
-    parser.add_argument("--json", required=True)
-    parser.add_argument("--render-dir", default="")
-    args = parser.parse_args()
+def verify_pdf(
+    pdf_path: str | Path,
+    *,
+    json_path: str | Path | None = None,
+    render_dir: str | Path | None = None,
+) -> dict:
+    """Run the full verification flow and return the evidence dict.
 
-    pdf_path = Path(args.pdf)
+    This is the single entry point used by the CLI and by the integration tests.
+    """
+    pdf_path = Path(pdf_path)
     if not pdf_path.exists():
-        raise SystemExit(f"PDF not found: {pdf_path}")
+        raise FileNotFoundError(f"PDF not found: {pdf_path}")
     raw = pdf_path.read_bytes()
 
     reader = PdfReader(str(pdf_path))
@@ -120,12 +137,12 @@ def main() -> int:
     ]
 
     rendered = []
-    render_dir = Path(args.render_dir) if args.render_dir else None
     if render_dir:
-        render_dir.mkdir(parents=True, exist_ok=True)
+        render_path = Path(render_dir)
+        render_path.mkdir(parents=True, exist_ok=True)
         for index, page in enumerate(doc):
             pixmap = page.get_pixmap(dpi=110)
-            path = render_dir / f"page-{index + 1}.png"
+            path = render_path / f"page-{index + 1}.png"
             pixmap.save(path)
             rendered.append({"page": index + 1, "path": str(path), "bytes": path.stat().st_size})
 
@@ -171,29 +188,45 @@ def main() -> int:
         {"bands": bands, "scope": "four band names present in PDF text"},
     )
 
-    # ---------------------------------------------- voice charts / placeholders
+    # ---------------------------------------------- voice placeholders (always)
     voice_wave_placeholder = _placeholder_after_heading(
         full_text, VOICE_WAVEFORM_HEADING, VOICE_WAVEFORM_PLACEHOLDER
     )
     voice_spec_placeholder = _placeholder_after_heading(
         full_text, VOICE_SPECTROGRAM_HEADING, VOICE_SPECTROGRAM_PLACEHOLDER
     )
-    voice_charts_blocked = voice_wave_placeholder or voice_spec_placeholder
-    if voice_charts_blocked:
-        check(
-            "voice_not_ready_placeholders_present",
-            voice_wave_placeholder and voice_spec_placeholder,
-            {
-                "waveform_placeholder": voice_wave_placeholder,
-                "spectrogram_placeholder": voice_spec_placeholder,
-                "scope": "placeholder only; NOT a real voice chart",
-            },
-        )
-        check(
-            "voice_real_charts_not_claimed",
-            True,
-            "voice chart placeholders are BLOCKED/not-verified, never real-chart PASS",
-        )
+    check(
+        "voice_waveform_placeholder",
+        voice_wave_placeholder,
+        {
+            "present": voice_wave_placeholder,
+            "expected_for_partial_report": True,
+            "scope": "placeholder only; NOT a real voice chart",
+        },
+    )
+    check(
+        "voice_spectrogram_placeholder",
+        voice_spec_placeholder,
+        {
+            "present": voice_spec_placeholder,
+            "expected_for_partial_report": True,
+            "scope": "placeholder only; NOT a real voice chart",
+        },
+    )
+    check(
+        "voice_placeholders_present",
+        voice_wave_placeholder and voice_spec_placeholder,
+        {
+            "waveform_present": voice_wave_placeholder,
+            "spectrogram_present": voice_spec_placeholder,
+            "scope": "both placeholders expected for the current partial report",
+        },
+    )
+    check(
+        "voice_real_charts_not_claimed",
+        True,
+        "voice chart placeholders are recorded as BLOCKED/NOT_VERIFIED, never real-chart PASS",
+    )
 
     # ---------------------------------------------------- headings are not charts
     headings_present = all(
@@ -227,14 +260,6 @@ def main() -> int:
     )
 
     # ------------------------------------------------------- acceptance mapping
-    # Base checks exclude the voice placeholder checks and this mapping's own
-    # self-check, so a failure in any *other* required check can never be
-    # reported as a passing partial report.
-    _NOT_BASE_CHECKS = {
-        "voice_not_ready_placeholders_present",
-        "voice_real_charts_not_claimed",
-        "chart_acceptance_semantics",
-    }
     base_checks_ok = all(
         item["pass"] for name, item in checks.items() if name not in _NOT_BASE_CHECKS
     )
@@ -246,15 +271,13 @@ def main() -> int:
         voice_spectrogram_placeholder=voice_spec_placeholder,
         base_checks_ok=base_checks_ok,
     )
-    voice_statuses = {
-        "waveform": chart_acceptance["voice_waveform"]["status"],
-        "spectrogram": chart_acceptance["voice_spectrogram"]["status"],
-    }
+    wave_status = chart_acceptance["voice_waveform"]["status"]
+    spec_status = chart_acceptance["voice_spectrogram"]["status"]
     check(
         "chart_acceptance_semantics",
-        all(status != "PASS" for status in voice_statuses.values()),
+        wave_status != "PASS" and spec_status != "PASS",
         {
-            "voice_statuses": voice_statuses,
+            "voice_statuses": {"waveform": wave_status, "spectrogram": spec_status},
             "rule": (
                 "voice charts are BLOCKED (placeholder) or NOT_VERIFIED "
                 "(no placeholder, unproven); never PASS from text checks"
@@ -263,6 +286,13 @@ def main() -> int:
     )
 
     ok = all(item["pass"] for item in checks.values())
+    all_pass_scope = (
+        "automated text/geometry checks only; real chart drawing must be confirmed by "
+        "rendered page images. "
+        f"voice waveform={wave_status}, voice spectrogram={spec_status}; "
+        "voice charts are never PASS from text checks. "
+        f"partial-report automated acceptance: {'PASS' if ok else 'FAIL'}."
+    )
     report = {
         "pdf": str(pdf_path),
         "sha256": hashlib.sha256(raw).hexdigest(),
@@ -274,18 +304,29 @@ def main() -> int:
         "checks": checks,
         "chart_acceptance": chart_acceptance,
         "all_pass": ok,
-        "all_pass_scope": (
-            "automated text/geometry checks only; real chart drawing must be confirmed by "
-            "rendered page images. Voice charts are BLOCKED placeholders in this PDF and are "
-            "never reported as real-chart PASS."
-        ),
+        "all_pass_scope": all_pass_scope,
         "rendered_pages": rendered,
         "text_excerpt": full_text[:1200],
     }
-    json_path = Path(args.json)
-    json_path.parent.mkdir(parents=True, exist_ok=True)
-    json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    if json_path:
+        output = Path(json_path)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    return report
 
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--pdf", required=True)
+    parser.add_argument("--json", required=True)
+    parser.add_argument("--render-dir", default="")
+    args = parser.parse_args(argv)
+
+    report = verify_pdf(
+        args.pdf,
+        json_path=args.json,
+        render_dir=args.render_dir or None,
+    )
     print(
         json.dumps(
             {
@@ -293,6 +334,7 @@ def main() -> int:
                 "bytes": report["bytes"],
                 "page_count": report["page_count"],
                 "all_pass": report["all_pass"],
+                "all_pass_scope": report["all_pass_scope"],
                 "chart_acceptance": report["chart_acceptance"],
                 "checks": report["checks"],
             },
@@ -300,7 +342,7 @@ def main() -> int:
             ensure_ascii=False,
         )
     )
-    return 0 if ok else 1
+    return 0 if report["all_pass"] else 1
 
 
 if __name__ == "__main__":

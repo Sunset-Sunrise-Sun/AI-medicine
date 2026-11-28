@@ -69,7 +69,7 @@
 - NEMAR `README.md` 介绍段写「**34 participants (19 healthy controls and 15 MDD patients)**」；
 - 同一 README 的自动报告写 **64 participants**；
 - `participants.tsv` 实际为 **64 个 ID**；
-- 同一 README 明确写「**One participant (MDD S15) had two separate recording sessions, resulting in duplicate recordings**」；
+- 同一 README 明确写「**One MDD participant had two separate recording sessions, resulting in duplicate recordings.**」；
 - 2026 年专项审查论文去重质控后为 **53 名**（27 MDD / 26 HC）。
 
 本项目只做了**可证明的字节级去重**（2 组完全相同文件），得到 56 个 ID。额外做了特征相似度筛查（`scripts/eeg/subject_uniqueness_check.py`，阈值 r≥0.95）：出现 3 个相关簇，但**每个簇都混合了 archive_HC 与 archive_MDD**，说明特征相似度反映的是 EEG 共同 1/f 频谱形状，**不能作为同一自然人的证据**。因此不据此剔除，而作为残余风险记录。
