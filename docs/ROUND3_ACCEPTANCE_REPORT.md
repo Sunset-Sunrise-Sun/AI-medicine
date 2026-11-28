@@ -49,7 +49,7 @@
 | 19 | Windows 本地启动 | **PASS** | `start_local.bat` 实测；依赖、构建、API、浏览器访问、失败提示均验证 |
 | 20 | 数据安全 | **PASS** | 仓库无 EDF/WAV/PKL/受试者清单/患者报告；`.gitignore` 生效；远程分支复核 |
 | 21 | 文档完整性 | **PASS** | README、API、Round 3 实施与验收报告、未解决问题清单 |
-| 22 | 独立审查 | **PASS** | 独立审查员复跑并出具报告：`reports/audit/round3_independent_audit.md`（本地，不提交公开仓库）；摘要见 §5 |
+| 22 | 独立审查 | **PASS（审查已执行；发现 3 项 P1 已修复）** | 独立审查员复跑并出具报告：`reports/audit/round3_independent_audit.md`（本地，不提交公开仓库）；摘要见 §5 |
 
 统计：**PASS 19 项 / BLOCKED 2 项（#5、#9）/ NOT VERIFIED 1 项（#17）/ FAIL 0 项**（共 22 项）。
 
