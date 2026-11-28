@@ -28,26 +28,26 @@
 
 | 文件 | 新增 | 删除 |
 |---|---:|---:|
-| `README.md` | +2 | −8 |
-| `backend/tests/test_api.py` | +1 | −2 |
-| `docs/ROUND1_REPORT.md` | +13 | −18 |
-| `docs/ROUND2_IMPLEMENTATION_REPORT.md` | +1 | −1 |
-| `docs/ROUND3_ACCEPTANCE_REPORT.md` | +21 | −6 |
-| `docs/ROUND3_IMPLEMENTATION_REPORT.md` | +22 | −4 |
-| `docs/VOICE_MODULE_STATUS.md` | +7 | −8 |
-| `docs/ROUND3_FINAL_CLEANUP_REPORT.md`（本报告） | +214 | −0 |
-| `reports/voice_round1_status.md` | +7 | −7 |
-| `frontend/tests/report.spec.js` | +1 | −1 |
-| `scripts/delivery/__init__.py`（新增） | +1 | −0 |
-| `scripts/delivery/pdf_status.py`（新增） | +102 | −0 |
-| `scripts/delivery/verify_pdf.py` | +222 | −41 |
-| `scripts/eeg/subject_uniqueness_check.py` | +2 | −2 |
-| `scripts/eeg/predict_one.py` | +1 | −1 |
-| `tests/test_eeg_pipeline.py` | +2 | −1 |
-| `tests/test_pdf_status.py`（新增） | +113 | −0 |
-| `tests/test_verify_pdf_integration.py`（新增） | +218 | −0 |
-| `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（新增） | +186 | −0 |
-| **合计（19 个文件）** | **+1136** | **−100** |
+| `README.md` | +2 | -8 |
+| `backend/tests/test_api.py` | +1 | -2 |
+| `docs/ROUND1_REPORT.md` | +13 | -18 |
+| `docs/ROUND2_IMPLEMENTATION_REPORT.md` | +1 | -1 |
+| `docs/ROUND3_ACCEPTANCE_REPORT.md` | +21 | -6 |
+| `docs/ROUND3_IMPLEMENTATION_REPORT.md` | +22 | -4 |
+| `docs/VOICE_MODULE_STATUS.md` | +7 | -8 |
+| `docs/ROUND3_FINAL_CLEANUP_REPORT.md`（本报告） | +214 | -0 |
+| `reports/voice_round1_status.md` | +7 | -7 |
+| `frontend/tests/report.spec.js` | +1 | -1 |
+| `scripts/delivery/__init__.py`（新增） | +1 | -0 |
+| `scripts/delivery/pdf_status.py`（新增） | +102 | -0 |
+| `scripts/delivery/verify_pdf.py` | +222 | -41 |
+| `scripts/eeg/subject_uniqueness_check.py` | +2 | -2 |
+| `scripts/eeg/predict_one.py` | +1 | -1 |
+| `tests/test_eeg_pipeline.py` | +2 | -1 |
+| `tests/test_pdf_status.py`（新增） | +113 | -0 |
+| `tests/test_verify_pdf_integration.py`（新增） | +218 | -0 |
+| `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（新增） | +186 | -0 |
+| **合计（19 个文件）** | **+1136** | **-100** |
 
 > 说明：以上数字来自 `git diff --numstat 4a4f2de..HEAD`（与 GitHub Compare 同源）；本报告为新增文件，其「新增」等于最终行数。
 
@@ -55,13 +55,13 @@
 
 ## 3. 逐文件修改说明
 
-### 3.1 `README.md`（+2/−8）
+### 3.1 `README.md`（+2/-8）
 
 - 「四张图表完整」→ 拆为两条准确表述：综合摘要卡片 + 两个 EEG 真实图表；语音真实波形/频谱显示未就绪占位，不计真实图表；语音资源到位前双模块成功 PDF 为 BLOCKED。
 - 删除过时段落：「本仓库当前先存放冻结规格与实施约束…」与「开发开始前必须确认…」旧前置步骤。
 - 保留：项目简介、三页面说明、本地运行步骤、PDF 导出说明、EEG 数据来源、语音 BLOCKED 状态、非临床诊断声明、当前未解决问题。
 
-### 3.2 `docs/ROUND1_REPORT.md`（+12/−17，隐私清理）
+### 3.2 `docs/ROUND1_REPORT.md`（+12/-17，隐私清理）
 
 | 修改前 | 修改后 |
 |---|---|
@@ -73,25 +73,25 @@
 
 保留未动：真实实验指标、混淆矩阵、训练/测试人数统计、数据集来源与 DOI、实验方法、模型限制与混杂风险。
 
-### 3.3 `docs/ROUND2_IMPLEMENTATION_REPORT.md`（+1/−1）
+### 3.3 `docs/ROUND2_IMPLEMENTATION_REPORT.md`（+1/-1）
 
 - 本机绝对路径 → `$PROJECT_ROOT`（仓库根目录）。
 
-### 3.4 `docs/ROUND3_IMPLEMENTATION_REPORT.md`（+22/−4）
+### 3.4 `docs/ROUND3_IMPLEMENTATION_REPORT.md`（+22/-4）
 
 - §1「PDF 图表 PASS」→ 分项：两个 EEG 真实图表 PASS；语音波形/频谱 BLOCKED 占位。
 - 「四张图表 PASS」→ 图表区块标题 PASS（注明**标题存在 ≠ 图表已绘制**）、EEG 两图 PASS、语音两图 BLOCKED。
 - 新增 §4.4「图表与 PDF 验收口径（统一）」7 行状态表；原「两种场景」顺延为 §4.5。
 - 验收统计表述同步为最终口径（PASS 18 / PARTIAL PASS 1 / BLOCKED 2 / NOT VERIFIED 1）。
 
-### 3.5 `docs/ROUND3_ACCEPTANCE_REPORT.md`（+21/−6）
+### 3.5 `docs/ROUND3_ACCEPTANCE_REPORT.md`（+21/-6）
 
 - **#13 五项固定可视化：PASS → PARTIAL PASS**（综合摘要及两项 EEG 图表完成，语音两项 BLOCKED）。
 - 汇总统计改为：**PASS 18 / PARTIAL PASS 1 / BLOCKED 2 / NOT VERIFIED 1 / FAIL 0**，总数 22；Round 3 最终结论仍为 **PARTIAL PASS**。
 - #4 仅 EEG 两图 PASS；#5 语音两图 BLOCKED（占位不计真实图表 PASS）。
 - §3.1 强调「标题存在不等于图表已绘制」，新增 3.1.1 统一口径表；删除本机审查目录绝对路径。
 
-### 3.6 `docs/VOICE_MODULE_STATUS.md`（+7/−8）与 `reports/voice_round1_status.md`（+7/−7）
+### 3.6 `docs/VOICE_MODULE_STATUS.md`（+7/-8）与 `reports/voice_round1_status.md`（+7/-7）
 
 - 本机盘符命令（`Get-ChildItem` / `Test-Path` 等）统一改为 `$PROJECT_ROOT` / `$HOME` 通用变量；上游 README 示例盘改为文字说明。
 - 保留有实际价值的运行命令与结论（0 个模型/录音、无法重训、不得替代数据）。
@@ -113,9 +113,9 @@
 - `scripts/delivery/__init__.py`（新增，1 行）：使交付脚本可被测试导入。
 - `tests/test_pdf_status.py`（新增，7 项）：覆盖状态映射本身（两占位 / 仅波形 / 仅频谱 / 无占位 / 必要检查失败 / EEG 证据失败 / 语音永不 PASS）。
 - `tests/test_verify_pdf_integration.py`（新增，7 项）：Mock PDF Reader 调用**完整** `verify_pdf()` 流程，覆盖两占位 / 仅波形占位 / 仅频谱占位 / 均无占位 / 必要检查失败 / EEG 证据失败 / 语音永不 PASS，并断言三项占位检查始终存在、`all_pass` 与 `all_pass_scope` 与实际情况一致。
-- `scripts/eeg/predict_one.py`（+1/−1）：示例中的真实受试者路径 → `<participant_id>` 占位符。
-- `tests/test_eeg_pipeline.py`（+2/−1）：重复记录测试由精确断言两个具体编号 → 断言恰好 2 条被排除且不在特征集。
-- `backend/tests/test_api.py`（+1/−2）、`frontend/tests/report.spec.js`（+1/−1）：移除机器专属正则；合成夹具中的具体编号 → 通用占位 `sub-EXAMPLE01`。
+- `scripts/eeg/predict_one.py`（+1/-1）：示例中的真实受试者路径 → `<participant_id>` 占位符。
+- `tests/test_eeg_pipeline.py`（+2/-1）：重复记录测试由精确断言两个具体编号 → 断言恰好 2 条被排除且不在特征集。
+- `backend/tests/test_api.py`（+1/-2）、`frontend/tests/report.spec.js`（+1/-1）：移除机器专属正则；合成夹具中的具体编号 → 通用占位 `sub-EXAMPLE01`。
 - `docs/ROUND1_REPORT.md`：将上游 README 中的具体参与者代号改为「One MDD participant …」的匿名表述（统计、结论与重复记录处理逻辑不变）。
 - `docs/ROUND3_FINAL_MICROFIX_REPORT.md`（新增）：记录本轮两个 P2 微修与验证。
 
