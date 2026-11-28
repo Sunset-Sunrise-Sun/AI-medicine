@@ -1213,3 +1213,71 @@ body {
     -webkit-print-color-adjust: exact;
   }
 }
+
+/* ------------------------------------------------------ Round 7.1 print pagination */
+@media print {
+  /* Keep each main card intact; section 04 may split only at its chart groups. */
+  .report-section.report-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-section.report-card[data-test="section-visualization"] {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+
+  .report-section.report-card[data-test="section-visualization"] h2,
+  .report-section.report-card[data-test="section-visualization"] > .note {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .chart-group,
+  .chart-group-voice,
+  .chart-group-eeg {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .chart-group-eeg {
+    break-before: auto !important;
+    page-break-before: auto !important;
+  }
+
+  .chart-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .chart-group-head,
+  .chart-block h4,
+  .chart-block .chart-caption {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  /* Smaller print charts keep section 04 on one page without shrinking font size. */
+  .chart-group-voice [data-test="voice-waveform-svg"] {
+    height: 24mm !important;
+  }
+
+  .chart-group-voice .spectrogram-canvas {
+    height: 24mm !important;
+  }
+
+  .chart-group-eeg [data-test="eeg-waveform-svg"] {
+    height: 42mm !important;
+  }
+
+  .chart-group-eeg [data-test="band-power-svg"] {
+    height: 30mm !important;
+  }
+
+  /* Compact not-ready placeholders so a partial report also keeps section 04 intact. */
+  .chart-placeholder {
+    min-height: 58px !important;
+    padding: 8px !important;
+    gap: 2px !important;
+  }
+}
