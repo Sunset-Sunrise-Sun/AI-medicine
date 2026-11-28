@@ -450,6 +450,135 @@ h3 {
   margin-top: 26px;
 }
 
+/* ------------------------------------------------------ research analysis */
+.analysis-observations {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.analysis-observations h3,
+.band-contribution h3,
+.contribution-box h3 {
+  font-size: 14px;
+  margin: 0 0 8px;
+}
+
+.analysis-observations ul,
+.limitation-list,
+.cross-modal-cannot {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--ink-soft);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.analysis-lead {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.contributions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.contribution-box {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px 14px;
+  background: #fbfcfe;
+}
+
+.contribution-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.contribution-item {
+  padding: 7px 0;
+  border-bottom: 1px solid #eef2f7;
+}
+
+.contribution-item:last-child {
+  border-bottom: 0;
+}
+
+.contribution-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.contribution-meta {
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.contribution-positive {
+  color: #b45309;
+}
+
+.contribution-negative {
+  color: #1d4ed8;
+}
+
+.band-contribution {
+  margin-top: 14px;
+}
+
+.band-contribution ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 13px;
+}
+
+.band-contribution li {
+  display: flex;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 4px 10px;
+  background: #fbfcfe;
+}
+
+.pairing-warning {
+  border: 1px solid #f0c36b;
+  background: #fff8e6;
+  color: #7a4b00;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 14px;
+}
+
+.cross-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.limitation-list li {
+  margin-bottom: 4px;
+}
+
+
 .empty-state {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -522,7 +651,13 @@ h3 {
   .chart-box,
   .chart-caption,
   .partial-note,
-  .report-footnote {
+  .report-footnote,
+  .analysis-observations,
+  .contributions-grid,
+  .contribution-box,
+  .pairing-warning,
+  .cross-modal-grid,
+  .limitation-list {
     break-inside: avoid;
     page-break-inside: avoid;
   }

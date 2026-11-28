@@ -128,6 +128,16 @@ def test_analyze_eeg_real_inference_matches_round1(sample_id: str):
     assert len(viz["band_powers"]["channel_order"]) == 19
     assert eeg["quality"]["n_scalp_channels_used"] == 19
     assert "不是患病概率" in eeg["score_description"] or "不是" in eeg["score_description"]
+    eeg_explanation = eeg.get("explanation")
+    assert isinstance(eeg_explanation, dict) and eeg_explanation.get("available") is True
+    assert len(eeg_explanation["features"]) == 76
+    eeg_total = float(eeg_explanation["model"]["intercept"]) + sum(
+        float(item["contribution"]) for item in eeg_explanation["features"]
+    )
+    assert abs(eeg_total - float(eeg_explanation["model"]["decision_logit"])) < 1e-4
+    assert float(eeg_explanation["model"]["consistency_error_vs_decision_function"]) < 1e-6
+    assert abs(eeg_total - float(eeg["model_score"])) < 1e-4
+    assert set(eeg_explanation["band_contributions"]) == {"delta", "theta", "alpha", "beta"}
     # the same request also runs the real voice module
     assert body["voice"]["status"] == "success"
     assert body["voice"]["predicted_label"] in {"PT", "HC"}
@@ -144,6 +154,19 @@ def _assert_voice_success_contract(voice: dict) -> None:
     assert isinstance(voice["model_score"], float)
     assert 0.0 <= voice["model_score"] <= 100.0
     assert "不是患病概率" in voice["score_description"]
+    explanation = voice.get("explanation")
+    assert isinstance(explanation, dict), "voice result must carry explanation"
+    assert explanation.get("available") is True, explanation.get("reason")
+    model = explanation["model"]
+    features = [item for item in explanation["features"] if item.get("source") == "feature"]
+    assert len(features) == 21
+    total = float(model["intercept"]) + sum(
+        float(item["contribution"]) for item in explanation["features"]
+    )
+    assert abs(total - float(model["decision_logit"])) < 1e-4
+    assert float(model["consistency_error_vs_decision_function"]) < 1e-6
+    assert abs(float(model["score_0_100"]) - float(voice["model_score"])) <= 0.05
+    assert explanation["top_positive"] and explanation["top_negative"]
     note = voice["source_note"]
     assert "https://github.com/66lenomee66/-" in note, (
         "source URL must survive the absolute-path filter"
@@ -193,6 +216,27 @@ def test_analyze_voice_not_ready_path_reported(monkeypatch):
     assert voice["model_score"] is None
     assert body["eeg"]["status"] == "success"
     assert body["overall_status"] == "partial"
+
+
+def test_analysis_block_is_bounded_and_additive():
+    body = client.post(
+        "/api/analyze", json={"eeg_sample_id": "EEG-01", "voice_sample_id": "VOICE-01"}
+    ).json()
+    analysis = body["analysis"]
+    assert analysis["status"] == "complete"
+    assert analysis["voice"]["available"] is True
+    assert analysis["eeg"]["available"] is True
+    assert analysis["cross_modal"]["hypothetical"] is True
+    assert "不代表同一真实受试者" in analysis["cross_modal"]["warning"]
+    assert analysis["cross_modal"]["cannot_infer"]
+    assert analysis["observations"]
+    assert analysis["limitations"]
+    assert "不构成临床诊断" in analysis["disclaimer"]
+    text = json.dumps(analysis, ensure_ascii=False)
+    assert "可能患有" not in text
+    assert "综合患病概率=" not in text
+    assert "融合分数=" not in text
+    _assert_no_leak(body)
 
 
 def test_analyze_unknown_eeg_sample_fails_without_crashing():

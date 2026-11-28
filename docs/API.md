@@ -1,4 +1,4 @@
-# 本地 API 文档（Round 4）
+# 本地 API 文档（Round 5）
 
 - 服务：FastAPI，默认 `http://127.0.0.1:8000`
 - 交互式文档：`http://127.0.0.1:8000/api/docs`（OpenAPI：`/api/openapi.json`）
@@ -138,6 +138,8 @@
   两者都不是患病概率，不能互相比较。
 - 后端返回前用 `src.common.contract.validate_result` 校验，并在返回前过滤内部字段
   （`internal_subject_id`、`archive_label_of_record`）与本地绝对路径。
+- Round 5 起，成功模块结果新增 additive 字段 `explanation`（特征贡献解释），
+  顶层响应新增 `analysis`（研究性分析）；既有字段、预测结果、阈值与分类行为均不变。
 
 ## 5. 错误码
 
@@ -180,3 +182,61 @@ cd frontend && npm test
 ```powershell
 $env:LIVE_API_BASE='http://127.0.0.1:8000'; cd frontend; npm test
 ```
+
+## 8. 模型解释与研究性分析字段（Round 5，additive）
+
+成功模块结果新增 `explanation`（失败模块不含该字段）：
+
+```json
+{
+  "available": true,
+  "method": "logistic_regression_coefficient_contribution",
+  "model": {
+    "pipeline": ["SimpleImputer(median)", "StandardScaler", "LogisticRegression"],
+    "n_features": 21,
+    "classes": [0, 1],
+    "class_mapping": { "0": "HC", "1": "PT" },
+    "decision_logit": 0.7044,
+    "score_0_100": 66.9,
+    "consistency_error_vs_decision_function": 0.0
+  },
+  "features": [
+    { "name": "mfcc4_mean", "label": "MFCC 4 均值", "raw_value": 0.2325,
+      "training_mean": 0.0365, "training_scale": 0.2325,
+      "z": 0.8433, "contribution": 0.1304 }
+  ],
+  "top_positive": ["…"],
+  "top_negative": ["…"],
+  "reference_note": "training_mean/scale 为训练集标准化参数；z 为分布描述，不是临床异常判断。"
+}
+```
+
+EEG 的 `explanation` 结构相同，另含 `channel_contributions` 与
+`band_contributions`（76 个特征按导联/频段汇总）。语音/EEG 的
+`features` 均给出原始值、训练集均值/尺度、标准化值 z 与系数贡献，满足
+`Σcontribution + intercept = decision_function`（响应中附一致性误差）。
+
+顶层响应新增：
+
+```json
+{
+  "analysis": {
+    "status": "complete | partial",
+    "voice": { "available": true, "label_text": "PT（混合患者组）", "score_text": "…" },
+    "eeg": { "available": true, "label_text": "archive_MDD（数据集档案标签）", "score_text": "…" },
+    "observations": [{ "category": "语音模型判断", "text": "…" }],
+    "cross_modal": {
+      "hypothetical": true,
+      "warning": "假设性双模态配对：…不代表同一真实受试者。",
+      "can_observe": ["…"],
+      "cannot_infer": ["…"],
+      "descriptive": "…"
+    },
+    "limitations": ["…"],
+    "disclaimer": "本页所有内容为研究性分析，不构成临床诊断、疾病概率或治疗建议。"
+  }
+}
+```
+
+约束：解释为线性模型系数×标准化值的分解，不是因果推断或临床证据；
+`cross_modal` 仅作描述性对照，不提供融合分数、联合概率或一致性结论。

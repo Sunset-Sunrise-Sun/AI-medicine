@@ -144,7 +144,7 @@ async function main() {
     const onReport = await waitFor("location.pathname === '/report'", 40000)
     if (!onReport) { fail(`${sampleId}: 未跳转到报告页`); continue }
     const rendered = await waitFor(
-      "document.querySelectorAll('[data-test^=\"section-\"]').length === 5 && document.querySelectorAll('[data-test=\"eeg-waveform-svg\"] polyline').length === 19",
+      "document.querySelectorAll('[data-test^=\"section-\"]').length === 9 && document.querySelectorAll('[data-test=\"eeg-waveform-svg\"] polyline').length === 19",
       40000,
     )
     const entry = {
@@ -166,7 +166,7 @@ async function main() {
     entry.score_matches = entry.displayed_score === expectedScore
     entry.rendered = rendered
     if (!entry.score_matches) fail(`${sampleId}: 显示分数 ${entry.displayed_score} != ${expectedScore}`)
-    if (entry.sections !== 5) fail(`${sampleId}: 报告区块数 ${entry.sections} != 5`)
+    if (entry.sections !== 9) fail(`${sampleId}: 报告区块数 ${entry.sections} != 9`)
     if (entry.polylines !== 19) fail(`${sampleId}: 波形导联数 ${entry.polylines} != 19`)
     if (entry.bars !== 4) fail(`${sampleId}: 频段柱数 ${entry.bars} != 4`)
     if (entry.subject_leak) fail(`${sampleId}: 页面泄漏内部受试者编号`)
@@ -177,7 +177,7 @@ async function main() {
   // -------------------------------------------------- 刷新后仍可展示
   await send('Page.reload')
   const afterReload = await waitFor(
-    "location.pathname === '/report' && document.querySelectorAll('[data-test^=\"section-\"]').length === 5",
+    "location.pathname === '/report' && document.querySelectorAll('[data-test^=\"section-\"]').length === 9",
     20000,
   )
   results.interactions.refresh_report_persisted = afterReload

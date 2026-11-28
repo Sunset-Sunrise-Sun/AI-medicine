@@ -48,3 +48,7 @@ class AnalyzeResponse(BaseModel):
     analyzed_at: str
     eeg: dict
     voice: dict
+    analysis: dict = Field(
+        default_factory=dict,
+        description="研究性分析：模型摘要、特征贡献观察、假设性配对说明与局限性",
+    )

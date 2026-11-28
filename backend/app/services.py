@@ -29,6 +29,7 @@ from backend.app.samples import (
 )
 
 from src.common.contract import failed_result, validate_result
+from src.analysis.research import build_analysis
 
 #: Fields allowed through the API — exactly the frozen contract surface.
 _PUBLIC_CONTRACT_FIELDS = (
@@ -44,6 +45,7 @@ _PUBLIC_CONTRACT_FIELDS = (
     "visualization",
     "source_note",
     "error",
+    "explanation",
 )
 
 #: Absolute Windows / POSIX paths that must never reach the browser.
@@ -262,6 +264,7 @@ def analyze(
         "analyzed_at": datetime.now(timezone.utc).isoformat(),
         "eeg": results["eeg"],
         "voice": results["voice"],
+        "analysis": build_analysis(results["eeg"], results["voice"]),
     }
 
 

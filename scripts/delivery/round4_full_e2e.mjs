@@ -147,7 +147,7 @@ async function main() {
       continue
     }
     const rendered = await waitFor(
-      "document.querySelectorAll('[data-test^=\"section-\"]').length === 5" +
+      "document.querySelectorAll('[data-test^=\"section-\"]').length === 9" +
         " && document.querySelectorAll('[data-test=\"eeg-waveform-svg\"] polyline').length === 19" +
         " && !!document.querySelector('[data-test=\"voice-waveform-svg\"]')",
     )
@@ -170,6 +170,11 @@ async function main() {
         "!document.querySelector('[data-test=\"voice-waveform-placeholder\"]') && !document.querySelector('[data-test=\"voice-spectrogram-placeholder\"]')",
       ),
       partial_banner: await evaluate("!!document.querySelector('[data-test=\"partial-banner\"]')"),
+      analysis_observations: await evaluate("!!document.querySelector('[data-test=\"analysis-observations\"]')"),
+      pairing_warning: await evaluate("document.querySelector('[data-test=\"pairing-warning\"]')?.textContent || ''"),
+      voice_contributions: await evaluate("!!document.querySelector('[data-test=\"contributions-pt\"]')"),
+      eeg_contributions: await evaluate("!!document.querySelector('[data-test=\"contributions-eeg-mdd\"]')"),
+      limitations: await evaluate("!!document.querySelector('[data-test=\"limitations-list\"]')"),
       sections: await evaluate("document.querySelectorAll('[data-test^=\"section-\"]').length"),
       eeg_polylines: await evaluate(
         "document.querySelectorAll('[data-test=\"eeg-waveform-svg\"] polyline').length",
@@ -191,6 +196,10 @@ async function main() {
     if (!run.score_matches) fail(`${voiceId}: displayed score ${run.displayed_score} != ${expected[voiceId].score.toFixed(1)}`)
     if (!run.label_matches) fail(`${voiceId}: displayed label ${run.displayed_label} != ${expectedText}`)
     if (run.partial_banner) fail(`${voiceId}: unexpected partial banner in full report`)
+    if (!run.analysis_observations) fail(`${voiceId}: missing research observations`)
+    if (!run.pairing_warning.includes("假设性双模态配对")) fail(`${voiceId}: missing hypothetical pairing warning`)
+    if (!run.voice_contributions || !run.eeg_contributions) fail(`${voiceId}: missing feature contributions`)
+    if (!run.limitations) fail(`${voiceId}: missing limitations`)
     if (!run.voice_waveform_svg || !run.voice_spectrogram_canvas) fail(`${voiceId}: voice charts missing`)
     if (!run.voice_placeholder_absent) fail(`${voiceId}: voice placeholder still visible`)
     if (run.subject_leak) fail(`${voiceId}: subject id leak`)

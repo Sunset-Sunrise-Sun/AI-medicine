@@ -478,6 +478,56 @@ def _translate_cli_failure(stderr: str, wav_path: Path) -> VoiceAdapterError:
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
+def _run_voice_explainer(
+    model_path: Path, repo_dir: Path, wav_path: Path
+) -> dict[str, Any]:
+    """Run the coefficient-contribution helper in an isolated subprocess.
+
+    Failure of the explanation must never change the prediction; it is reported
+    as ``available=False`` and the UI shows a short reason instead.
+    """
+    command = [
+        sys.executable,
+        "-m",
+        "src.analysis.voice_explainer",
+        "--model",
+        str(model_path),
+        "--wav",
+        str(wav_path),
+        "--repo",
+        str(repo_dir),
+    ]
+    environment = os.environ.copy()
+    environment["PYTHONPATH"] = str(_PROJECT_ROOT) + os.pathsep + environment.get(
+        "PYTHONPATH", ""
+    )
+    try:
+        completed = subprocess.run(
+            command,
+            cwd=str(_PROJECT_ROOT),
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            env=environment,
+            timeout=120,
+        )
+        if completed.returncode != 0:
+            return {"available": False, "reason": "特征贡献子进程返回非零状态"}
+        payload = json.loads((completed.stdout or "").strip())
+        if not isinstance(payload, dict) or not payload.get("available"):
+            return {
+                "available": False,
+                "reason": (payload.get("reason") if isinstance(payload, dict) else None)
+                or "特征贡献不可用",
+            }
+        return payload
+    except Exception as exc:  # noqa: BLE001 - explanation is non-critical
+        return {
+            "available": False,
+            "reason": f"特征贡献计算未完成（{type(exc).__name__}）",
+        }
+
+
 def predict_wav(
     path: str | os.PathLike[str],
     *,
@@ -579,6 +629,9 @@ def predict_wav(
         )
 
     predicted_label = "PT" if score >= LABEL_THRESHOLD_0_100 else "HC"
+    explanation = _run_voice_explainer(
+        resolved_model, resolved_repo, wav_path.resolve()
+    )
     return voice_result(
         sample_id=resolved_sample_id,
         predicted_label=predicted_label,
@@ -592,6 +645,7 @@ def predict_wav(
             "score_orientation": "higher_is_more_PT",
             "v2_output_note": payload.get("note", ""),
             "adapter": "src.voice.adapter.predict_wav -> androids_screen_v2.py predict",
+            "explanation": explanation,
         },
     )
 

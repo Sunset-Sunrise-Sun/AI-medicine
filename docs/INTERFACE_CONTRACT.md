@@ -190,3 +190,14 @@ def analyze(payload: {"voice_sample_id": str, "eeg_sample_id": str}):
 ```
 
 前端分别渲染 `voice` 与 `eeg` 两个卡片；任一 `status == "failed"` 时只提示该模块失败，不影响另一模块的展示。
+
+## 8. Round 5 解释字段（additive）
+
+成功模块结果可额外包含 `explanation` 字典（语音 21 维 / EEG 76 维）：
+`available`、`method`、`model`（pipeline/维度/类别映射/decision/一致性误差）、
+`features`（原始值、训练集均值/尺度、z、贡献）、`top_positive`、`top_negative`；
+EEG 另含 `band_contributions` 与 `channel_contributions`。
+
+- 该字段为 additive：既有字段、预测结果、分数与阈值不变；`validate_result` 不要求该字段。
+- 失败模块不含 `explanation`；解释不可用时为 `{available: false, reason: ...}`。
+- 解释是线性模型系数×标准化值的分解，不是因果或临床证据。

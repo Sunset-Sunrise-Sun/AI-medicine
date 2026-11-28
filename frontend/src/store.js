@@ -1,6 +1,6 @@
 import { reactive } from 'vue'
 
-const RESULT_KEY = 'ai-medicine-round2-result'
+const RESULT_KEY = 'ai-medicine-round5-result'
 
 function readStoredResult() {
   try {

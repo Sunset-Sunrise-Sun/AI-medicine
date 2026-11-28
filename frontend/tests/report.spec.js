@@ -40,6 +40,148 @@ function buildEegVisualization() {
   }
 }
 
+function buildEegExplanation() {
+  const feature = (name, label, raw, z, contribution) => ({
+    index: 0,
+    name,
+    label,
+    channel: label.split(' · ')[0],
+    band: label.split(' · ')[1],
+    raw_value: raw,
+    training_mean: 0.25,
+    training_scale: 0.1,
+    z,
+    contribution,
+  })
+  return {
+    available: true,
+    method: 'logistic_regression_coefficient_contribution',
+    note: '贡献说明',
+    model: {
+      pipeline: ['StandardScaler', 'LogisticRegression'],
+      n_features: 76,
+      n_channels: 19,
+      n_bands: 4,
+      classes: [0, 1],
+      class_mapping: { 0: 'archive_HC', 1: 'archive_MDD' },
+      decision_logit: -1.2345678,
+      probability_archive_MDD: 0.2254,
+      predicted_label: 'archive_MDD',
+      consistency_error_vs_decision_function: 0,
+    },
+    top_positive: [
+      feature('C3_beta_rel', 'C3 · beta 相对功率', 0.31, 1.2, 0.12),
+      feature('T3_beta_rel', 'T3 · beta 相对功率', 0.28, 0.9, 0.08),
+    ],
+    top_negative: [
+      feature('Fp1_alpha_rel', 'Fp1 · alpha 相对功率', 0.19, -1.1, -0.09),
+    ],
+    band_contributions: { delta: 0.1, theta: -0.2, alpha: 0.3, beta: -0.1 },
+    channel_contributions: { C3: 0.2, Fp1: -0.1 },
+    reference_note: '训练集相对偏离说明',
+    visualization_note: '四频段功率图为模型输入',
+  }
+}
+
+function buildVoiceExplanation() {
+  const feature = (name, label, raw, z, contribution) => ({
+    index: 0,
+    name,
+    label,
+    raw_value: raw,
+    training_mean: 0.5,
+    training_scale: 0.1,
+    z,
+    contribution,
+    source: 'feature',
+  })
+  return {
+    available: true,
+    method: 'logistic_regression_coefficient_contribution',
+    note: '贡献说明',
+    model: {
+      pipeline: ['SimpleImputer(median)', 'StandardScaler', 'LogisticRegression'],
+      n_features: 21,
+      classes: [0, 1],
+      class_mapping: { 0: 'HC', 1: 'PT' },
+      decision_logit: 0.7044,
+      probability_pt: 0.6692,
+      score_0_100: 66.9,
+      score_from_command_line: 66.9,
+      consistency_error_vs_decision_function: 0,
+    },
+    top_positive: [
+      feature('mfcc4_mean', 'MFCC 4 均值', 0.23, 1.4, 0.13),
+      feature('mfcc1_mean', 'MFCC 1 均值', 8.16, 1.2, 0.12),
+    ],
+    top_negative: [
+      feature('pause_rate_per_s', '停顿频率（次/秒）', 0.31, -0.8, -0.07),
+    ],
+    features: [],
+    missing_indicators: [],
+    reference_note: '训练集相对偏离说明',
+  }
+}
+
+function buildAnalysis(voiceAvailable = false) {
+  return {
+    status: voiceAvailable ? 'complete' : 'partial',
+    voice: voiceAvailable
+      ? {
+          available: true,
+          label: 'PT',
+          label_text: 'PT（混合患者组）',
+          score_text: '0–100 研究用模型输出分数 66.9（越高越偏向 PT；不是患病概率）',
+          top_positive_text: 'MFCC 4 均值（贡献 +0.130）',
+          top_negative_text: '停顿频率（贡献 -0.070）',
+          deviation_text: 'MFCC 4 均值（z=+1.40）',
+          explanation_available: true,
+        }
+      : {
+          available: false,
+          label: null,
+          label_text: '语音模块本次未完成',
+          score_text: '无可用的模型输出分数',
+          reason: '语音模块暂未就绪：缺少模型与音频',
+          top_positive_text: '',
+          top_negative_text: '',
+          deviation_text: '',
+          explanation_available: false,
+        },
+    eeg: {
+      available: true,
+      label: 'archive_MDD',
+      label_text: 'archive_MDD（数据集档案标签）',
+      score_text: 'logit 决策分数 -1.235（正负号决定类别，0 为决策边界；不是患病概率）',
+      top_positive_text: 'C3 · beta 相对功率（贡献 +0.120）',
+      top_negative_text: 'Fp1 · alpha 相对功率（贡献 -0.090）',
+      band_text: 'alpha +0.300、theta -0.200、beta -0.100、delta +0.100',
+      quality_text: '伪迹比例 0.0%；干净分段 150/150',
+      explanation_available: true,
+    },
+    observations: [
+      { category: '语音模型判断', text: '语音模块本次未完成。' },
+      { category: 'EEG 模型判断', text: 'EEG 模型将当前样本判为 archive_MDD。' },
+      { category: 'EEG 特征贡献', text: '按频段汇总的贡献：alpha 为正向。' },
+    ],
+    cross_modal: {
+      hypothetical: true,
+      warning: '假设性双模态配对：两份样本没有真实受试者配对关系，不代表同一真实受试者。',
+      can_observe: ['各自结果'],
+      cannot_infer: [
+        '不能把 PT 与 archive_MDD 当作同一疾病类别，也不能宣称两个结果一致或相互验证。',
+        '不能计算融合分数、联合概率或跨模态诊断结论。',
+      ],
+      descriptive: '语音侧不可用；EEG 侧为 archive_MDD。两侧结果独立，不能据此判断一致性。',
+    },
+    limitations: [
+      'EEG 标签来自数据集档案字段，不等于临床诊断。',
+      '两个模型分数均未经校准，不是患病概率。',
+    ],
+    disclaimer: '本页所有内容为研究性分析，不构成临床诊断、疾病概率或治疗建议。',
+  }
+}
+
 function buildResult() {
   return {
     overall_status: 'partial',
@@ -60,6 +202,7 @@ function buildResult() {
         duration_sec: 300,
       },
       visualization: buildEegVisualization(),
+      explanation: buildEegExplanation(),
       source_note: 'NEMAR nm000114',
       // 内部字段用于确认前端不会渲染
       internal_subject_id: 'sub-EXAMPLE01',
@@ -77,6 +220,7 @@ function buildResult() {
       source_note: 'Androids V2',
       error: { code: 'MODEL_MISSING', message: '语音模块暂未就绪：缺少模型与音频' },
     },
+    analysis: buildAnalysis(false),
   }
 }
 
@@ -118,18 +262,36 @@ beforeEach(() => {
 })
 
 describe('ReportView（综合报告页）', () => {
-  it('严格按冻结顺序展示五项固定内容，且不增加其他图表', async () => {
+  it('报告包含研究性分析与五项原始可视化，共 9 个区块', async () => {
     const wrapper = await mountReport()
     const sections = wrapper.findAll('[data-test^="section-"]')
     expect(sections.map((s) => s.attributes('data-test'))).toEqual([
       'section-summary',
+      'section-voice-analysis',
+      'section-eeg-analysis',
+      'section-cross-modal',
       'section-voice-waveform',
       'section-voice-spectrogram',
       'section-eeg-waveform',
       'section-eeg-bandpower',
+      'section-limitations',
     ])
-    // 报告页只存在这 5 个图表/摘要区块，无额外图表
-    expect(sections).toHaveLength(5)
+    expect(sections).toHaveLength(9)
+  })
+
+  it('研究性分析展示特征贡献、假设性配对标识与局限性', async () => {
+    const wrapper = await mountReport()
+    expect(wrapper.find('[data-test="analysis-observations"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test="contributions-eeg-mdd"]').text()).toContain('C3 · beta 相对功率')
+    expect(wrapper.find('[data-test="eeg-band-contributions"]').text()).toContain('alpha')
+    expect(wrapper.find('[data-test="eeg-analysis-summary"]').text()).toContain('archive_MDD')
+    expect(wrapper.find('[data-test="pairing-warning"]').text()).toContain('假设性双模态配对')
+    expect(wrapper.find('[data-test="cross-modal-cannot"]').text()).toContain('不能把 PT 与 archive_MDD')
+    expect(wrapper.find('[data-test="limitations-list"]').text()).toContain('档案字段')
+    expect(wrapper.find('[data-test="disclaimer"]').text()).toContain('不构成临床诊断')
+    // 不生成任何未经支持的个体化临床判断
+    expect(wrapper.text()).not.toContain('可能患有')
+    expect(wrapper.text()).not.toMatch(/综合患病概率\s*[:：=]\s*\d/)
   })
 
   it('EEG 真实数据渲染：19 导联波形与四频段功率', async () => {
@@ -223,6 +385,7 @@ describe('ReportView（综合报告页）', () => {
   it('语音成功时渲染语音波形与频谱（仅 UI 渲染测试，非真实语音推理）', async () => {
     const result = buildResult()
     result.overall_status = 'complete'
+    result.analysis = buildAnalysis(true)
     result.voice = {
       module: 'voice',
       status: 'success',
@@ -231,6 +394,7 @@ describe('ReportView（综合报告页）', () => {
       model_score: 63.2,
       score_description: '模型输出分数，不是患病概率。',
       quality: { status: 'ok', duration_sec: 6.2, sample_rate: 16000, rms_dbfs: -27.4, clipping_ratio: 0 },
+      explanation: buildVoiceExplanation(),
       visualization: {
         waveform: {
           sample_rate_hz: 16000,
@@ -254,7 +418,8 @@ describe('ReportView（综合报告页）', () => {
     expect(wrapper.find('[data-test="section-voice-spectrogram"] canvas').exists()).toBe(true)
     expect(wrapper.find('[data-test="voice-waveform-placeholder"]').exists()).toBe(false)
     expect(wrapper.find('[data-test="result-card-voice"] [data-test="model-score"]').text()).toBe('63.2')
-    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(5)
+    expect(wrapper.find('[data-test="contributions-pt"]').text()).toContain('MFCC 4 均值')
+    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(9)
   })
 
   it('无结果时给出明确空状态而非伪造报告', async () => {

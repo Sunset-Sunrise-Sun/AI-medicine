@@ -112,7 +112,7 @@ async function main() {
   for (let i = 0; i < 80; i += 1) {
     const sections = (await evaluate("document.querySelectorAll('[data-test^=\"section-\"]').length")) || 0
     const polylines = (await evaluate("document.querySelectorAll('[data-test=\"eeg-waveform-svg\"] polyline').length")) || 0
-    if (sections === 5 && polylines === 19) break
+    if (sections === 9 && polylines === 19) break
     await sleep(250)
   }
 

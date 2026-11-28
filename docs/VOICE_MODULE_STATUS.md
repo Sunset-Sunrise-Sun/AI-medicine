@@ -23,6 +23,18 @@
 公开文档不列出原始文件名、受试者编号与逐样本真实标签；映射仅保存在本地
 `data/voice/internal_mapping.json`。前端只显示「语音样本 01–05」。
 
+## Round 5 更新：特征贡献解释（additive，未改变预测）
+
+- 新增 `src/analysis/voice_explainer.py`：按实际 `voice_screen.features()` 顺序为 21 维特征命名，并基于
+  `SimpleImputer(median) → StandardScaler → LogisticRegression` 计算
+  `贡献_i = 系数_i × z_i`；`Σ贡献 + 截距 = decision_function`（5/5 演示样本一致性误差为 0）。
+- 该模型 `columns=[0..20]` 全选、训练时没有缺失指示特征（`SimpleImputer.indicator_.features_` 为空）；
+  若未来出现缺失特征，解释器会将新增指示特征单独列出，不把它们误当作原始 21 维特征。
+- 语音结果新增 `explanation` 字段（原始值、训练集均值/尺度、z、贡献、top 正/负向特征）；
+  分类标签、0–100 分数、阈值（≥50 判 PT）与原有 API 字段均未改变。
+- 特征贡献只说明模型如何加权统计量，不是医学机制、不是临床证据；训练集相对偏离（z）也不是临床异常判断。
+- 详细 21 维特征表与五份样本解释结果见 `docs/ROUND5_INTERPRETABILITY_REPORT.md`。
+
 ## 历史：Round 1 状态（当时资源未交付）
 
 - 版本：Round 1（研究演示原型）

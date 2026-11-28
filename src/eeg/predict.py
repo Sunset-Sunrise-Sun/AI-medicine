@@ -234,6 +234,18 @@ def predict_edf(
         ),
     }
 
+    try:
+        from src.analysis.eeg_explainer import build_eeg_explanation
+
+        explanation = build_eeg_explanation(
+            model, meta, features, decision, float(proba[1]), predicted
+        )
+    except Exception as exc:  # noqa: BLE001 - explanation is additive, never fatal
+        explanation = {
+            "available": False,
+            "reason": f"特征贡献计算未完成（{type(exc).__name__}）",
+        }
+
     result = eeg_result(
         sample_id=sample_id,
         predicted_label=predicted,
@@ -255,6 +267,7 @@ def predict_edf(
             "archive_label_of_record": archive_label,
             "internal_subject_id": subject_id,
             "n_epochs_used": int(features["n_epochs_used"]),
+            "explanation": explanation,
         },
     )
     return result
