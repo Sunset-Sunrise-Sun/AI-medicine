@@ -26,4 +26,4 @@ DEV_ORIGINS = [
 
 API_PREFIX = "/api"
 SERVICE_NAME = "AI+医学双模态辅助分析平台 API"
-SERVICE_VERSION = "2.0.0-round2"
+SERVICE_VERSION = "2.0.0-round3"

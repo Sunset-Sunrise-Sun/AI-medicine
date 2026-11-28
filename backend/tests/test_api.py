@@ -240,3 +240,41 @@ def test_public_filter_drops_internal_fields_and_paths():
     assert "archive_label_of_record" not in public
     assert "D:\\" not in json.dumps(public, ensure_ascii=False)
     assert public["error"]["code"] == "MODEL_MISSING"
+
+
+# ------------------------------------------------- timeout / repeated-click
+def _slow_success(module: str, sample_id: str, delay: float) -> dict:
+    time.sleep(delay)
+    return _success(module, sample_id, 0.0)
+
+
+def test_module_timeout_is_isolated(monkeypatch):
+    """A module exceeding its budget fails with TIMEOUT quickly; the other still succeeds."""
+    _force_voice_ready(monkeypatch)
+    started = time.perf_counter()
+    result = services.analyze(
+        "EEG-01",
+        None,
+        eeg_runner=lambda sid: _slow_success("eeg", sid, 2.0),
+        voice_runner=lambda sid: _success("voice", sid, 0.0),
+        module_timeouts={"eeg": 0.1, "voice": 5.0},
+    )
+    elapsed = time.perf_counter() - started
+    assert result["overall_status"] == "partial"
+    assert result["eeg"]["status"] == "failed"
+    assert result["eeg"]["error"]["code"] == "TIMEOUT"
+    assert result["eeg"]["predicted_label"] is None
+    assert result["voice"]["status"] == "success"
+    assert result["voice"]["predicted_label"] == "PT"
+    # The response must NOT wait for the timed-out worker (2 s stub, 0.1 s budget).
+    assert elapsed < 0.8, f"timeout did not return promptly ({elapsed:.3f}s)"
+
+
+def test_both_modules_fail_gives_failed_overall():
+    # invalid EEG sample + voice resources missing -> both modules failed
+    body = client.post("/api/analyze", json={"eeg_sample_id": "EEG-99"}).json()
+    assert body["eeg"]["status"] == "failed"
+    assert body["voice"]["status"] == "failed"
+    assert body["overall_status"] == "failed"
+    assert body["eeg"]["error"]["code"] == "SAMPLE_NOT_FOUND"
+    assert body["voice"]["error"]["code"] == "MODEL_MISSING"

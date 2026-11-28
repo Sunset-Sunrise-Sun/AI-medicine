@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ReportView from '../src/views/ReportView.vue'
@@ -195,6 +195,66 @@ describe('ReportView（综合报告页）', () => {
     expect(text).toContain('不生成综合患病概率')
     // 不出现任何“综合患病概率 = 数值”式的融合输出
     expect(text).not.toMatch(/综合患病概率\s*[:：=]\s*\d/)
+  })
+
+  it('提供浏览器打印导出入口，且导出控件自身不进入打印内容', async () => {
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {})
+    const wrapper = await mountReport()
+    const button = wrapper.find('[data-test="export-pdf"]')
+    expect(button.exists()).toBe(true)
+    expect(button.text()).toContain('导出 PDF')
+    expect(wrapper.find('.report-toolbar').classes()).toContain('no-print')
+
+    await button.trigger('click')
+    expect(printSpy).toHaveBeenCalledTimes(1)
+    printSpy.mockRestore()
+  })
+
+  it('模块超时时展示可理解的失败信息，不展示假分数', async () => {
+    const result = buildResult()
+    result.voice.error = { code: 'TIMEOUT', message: '模块分析超时' }
+    const wrapper = await mountReport(result)
+    const voiceCard = wrapper.find('[data-test="result-card-voice"]')
+    expect(voiceCard.text()).toContain('超时')
+    expect(voiceCard.find('[data-test="model-score"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="voice-waveform-placeholder"]').exists()).toBe(true)
+  })
+
+  it('语音成功时渲染语音波形与频谱（仅 UI 渲染测试，非真实语音推理）', async () => {
+    const result = buildResult()
+    result.overall_status = 'complete'
+    result.voice = {
+      module: 'voice',
+      status: 'success',
+      sample_id: 'VOICE-01',
+      predicted_label: 'PT',
+      model_score: 63.2,
+      score_description: '模型输出分数，不是患病概率。',
+      quality: { status: 'ok', duration_sec: 6.2, sample_rate: 16000, rms_dbfs: -27.4, clipping_ratio: 0 },
+      visualization: {
+        waveform: {
+          sample_rate_hz: 16000,
+          times_sec: [0, 0.5, 1.0, 1.5, 2.0],
+          amplitude: [0.1, -0.2, 0.3, 0.0, -0.1],
+        },
+        spectrogram: {
+          freqs_hz: [0, 100, 200],
+          times_sec: [0, 0.1],
+          power_db: [
+            [-40, -30],
+            [-50, -20],
+            [-60, -10],
+          ],
+        },
+      },
+      source_note: 'Androids V2',
+    }
+    const wrapper = await mountReport(result)
+    expect(wrapper.find('[data-test="section-voice-waveform"] svg').exists()).toBe(true)
+    expect(wrapper.find('[data-test="section-voice-spectrogram"] canvas').exists()).toBe(true)
+    expect(wrapper.find('[data-test="voice-waveform-placeholder"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test="result-card-voice"] [data-test="model-score"]').text()).toBe('63.2')
+    expect(wrapper.findAll('[data-test^="section-"]')).toHaveLength(5)
   })
 
   it('无结果时给出明确空状态而非伪造报告', async () => {

@@ -12,6 +12,16 @@
       <span v-if="result.overall_status !== 'complete'"> · 部分分析</span>
     </p>
 
+    <div class="report-toolbar no-print">
+      <button type="button" class="btn btn-primary" data-test="export-pdf" @click="exportPdf">
+        导出 PDF
+      </button>
+      <RouterLink class="btn btn-secondary" to="/analysis">重新选择样本</RouterLink>
+    </div>
+    <p class="toolbar-hint no-print">
+      点击「导出 PDF」后，在浏览器打印对话框中选择「另存为 PDF」即可保存当前报告。
+    </p>
+
     <p
       v-if="result.overall_status !== 'complete'"
       class="partial-note"
@@ -136,4 +146,10 @@ const partialMessage = computed(() => {
   }
   return '部分分析：部分模块未完成，仅展示可用结果。'
 })
+
+// 浏览器打印导出 PDF：样式由 src/assets/styles.css 的 @media print 控制，
+// 打印时隐藏导航、工具栏和交互控件，只保留报告内容。
+function exportPdf() {
+  window.print()
+}
 </script>

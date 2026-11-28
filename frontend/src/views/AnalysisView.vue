@@ -106,6 +106,7 @@ async function loadSamples() {
 }
 
 async function runAnalysis() {
+  if (state.loading) return // 防止重复点击重复发起推理
   state.loading = true
   state.error = ''
   try {

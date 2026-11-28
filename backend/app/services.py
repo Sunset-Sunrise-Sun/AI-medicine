@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FuturesTimeoutError
 from datetime import datetime, timezone
 from typing import Any, Callable
 
@@ -155,6 +156,30 @@ def run_voice(voice_sample_id: str) -> dict[str, Any]:
 
 
 # --------------------------------------------------------------- orchestration
+#: Per-module wall-clock budgets (seconds). EEG inference is ~2 s in practice;
+#: the voice adapter has its own 180 s subprocess timeout, so allow headroom.
+MODULE_TIMEOUTS: dict[str, float] = {"eeg": 120.0, "voice": 300.0}
+
+
+def timeout_result(module: str, sample_id: str, timeout_s: float) -> dict[str, Any]:
+    """Contract-compliant failed result for a module that exceeded its budget.
+
+    The response returns immediately; the timed-out worker is not awaited.
+    """
+    return failed_result(
+        module=module,
+        sample_id=sample_id or "N/A",
+        error_code="TIMEOUT",
+        message=(
+            f"模块分析超时（>{timeout_s:.0f} 秒），已立即返回超时状态，"
+            "不再等待该模块，不影响另一模块。"
+        ),
+        source_note=(
+            EEG_SOURCE_NOTE_FALLBACK if module == "eeg" else VOICE_SOURCE_NOTE_FALLBACK
+        ),
+    )
+
+
 def _overall_status(*statuses: str) -> str:
     successes = sum(1 for s in statuses if s == "success")
     if successes == len(statuses):
@@ -170,34 +195,60 @@ def analyze(
     *,
     eeg_runner: Callable[[str], dict] | None = None,
     voice_runner: Callable[[str], dict] | None = None,
+    module_timeouts: dict[str, float] | None = None,
 ) -> dict[str, Any]:
     """Run both modules (concurrently when ready) and return the API envelope.
 
-    ``eeg_runner`` / ``voice_runner`` exist only so the orchestration can be
-    unit-tested in isolation; production calls always use the real functions.
+    ``eeg_runner`` / ``voice_runner`` / ``module_timeouts`` exist so the
+    orchestration can be unit-tested in isolation; production calls always use
+    the real functions and the default time budgets.
     """
     eeg_runner = eeg_runner or run_eeg
     voice_runner = voice_runner or run_voice
+    timeouts = dict(MODULE_TIMEOUTS)
+    if module_timeouts:
+        timeouts.update(module_timeouts)
 
     voice_ready = voice_status()["ready"]
     requested_voice_id = voice_sample_id
     jobs: dict[str, Callable[[], dict]] = {"eeg": lambda: eeg_runner(eeg_sample_id)}
+    job_sample_ids: dict[str, str] = {"eeg": eeg_sample_id}
     if voice_ready:
         if requested_voice_id is None:
             voice_list = voice_samples()
             requested_voice_id = voice_list[0]["sample_id"] if voice_list else None
         if requested_voice_id is not None:
             jobs["voice"] = lambda: voice_runner(requested_voice_id)
+            job_sample_ids["voice"] = requested_voice_id
 
     results: dict[str, dict] = {}
-    if "voice" in jobs:
-        # both modules ready -> genuinely concurrent, isolated failures
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            futures = {name: pool.submit(fn) for name, fn in jobs.items()}
-            for name, fut in futures.items():
-                results[name] = fut.result()
-    else:
-        results["eeg"] = jobs["eeg"]()
+    # One worker per scheduled module: genuinely concurrent when both are ready,
+    # while each future gets its own wall-clock budget.  The executor is NOT used
+    # as a context manager: leaving it would call shutdown(wait=True) and block on
+    # an already-timed-out worker, defeating the timeout.
+    pool = ThreadPoolExecutor(max_workers=max(1, len(jobs)))
+    try:
+        futures = {name: pool.submit(fn) for name, fn in jobs.items()}
+        for name, fut in futures.items():
+            try:
+                results[name] = fut.result(timeout=timeouts.get(name, 120.0))
+            except FuturesTimeoutError:
+                results[name] = timeout_result(
+                    name, job_sample_ids.get(name, ""), timeouts.get(name, 120.0)
+                )
+            except Exception as exc:  # noqa: BLE001 - isolated module failure
+                results[name] = _internal_error(
+                    name,
+                    job_sample_ids.get(name, ""),
+                    exc,
+                    EEG_SOURCE_NOTE_FALLBACK
+                    if name == "eeg"
+                    else VOICE_SOURCE_NOTE_FALLBACK,
+                )
+    finally:
+        # Return the response now; do not join a worker that already exceeded its
+        # budget (cancel anything still queued).
+        pool.shutdown(wait=False, cancel_futures=True)
 
     if "voice" not in results:
         results["voice"] = voice_unavailable_result(requested_voice_id)
@@ -214,9 +265,11 @@ def analyze(
 
 __all__ = [
     "ContractViolation",
+    "MODULE_TIMEOUTS",
     "to_public_result",
     "run_eeg",
     "run_voice",
     "voice_unavailable_result",
+    "timeout_result",
     "analyze",
 ]
