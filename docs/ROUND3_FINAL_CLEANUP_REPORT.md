@@ -40,8 +40,8 @@
 
 | 修改前 | 修改后 |
 |---|---|
-| `64` 个 ID —— `sub-HS*` 30 个、`sub-MDDS*` 34 个 | `64` 个 participant ID，按命名前缀分两组（健康对照 30、MDD 档案 34），不保留具体编号 |
-| `sub-HS*` → `archive_HC`、`sub-MDDS*` → `archive_MDD` | 以命名前缀表示档案分组，不出现编号字面量 |
+| 逐个列出 64 个具体编号（含两组命名前缀） | `64` 个 participant ID，按命名前缀分两组（健康对照 30、MDD 档案 34），不保留具体编号 |
+| 以具体编号前缀说明档案标签映射 | 以命名前缀表示档案分组，不出现编号字面量 |
 | 6 名无 EC 记录（逐个列出 `sub-…` 编号） | 只保留 **6 名**，不保留具体编号 |
 | 重复记录表（两组 ID + sha1 前缀 + 保留/排除对象） | 保留「**2 组**完全相同记录、共排除 **2 条**」；具体编号与哈希仅本地审计，不公开 |
 | 演示样本表含「内部受试者」列（EEG-01..05 → 真实编号） | 删除该列；保留 EEG-01..05、档案标签、预测、分数、正确性；明确「公开报告不含演示编号与真实编号的映射」 |
@@ -50,7 +50,7 @@
 
 ### 2.3 `docs/ROUND2_IMPLEMENTATION_REPORT.md`
 
-- `当前目录 | D:\医+AI\AI-medicine` → `$PROJECT_ROOT`（仓库根目录）。
+- 原为某本机绝对路径示例 → `$PROJECT_ROOT`（仓库根目录）。
 
 ### 2.4 `docs/ROUND3_IMPLEMENTATION_REPORT.md`（PDF 口径）
 
@@ -67,11 +67,11 @@
 - 验收表 #4 改为「PDF 图表：EEG 多导联波形 + 四频段功率 PASS」；#5 改为「PDF 图表：语音真实波形 + 真实频谱 BLOCKED，占位不计为真实图表 PASS」。
 - #13 改为「PASS（分项见 §3.1）」并注明语音两项为 BLOCKED 占位。
 - §3.1 增加「**标题存在不等于图表已绘制**」说明，并新增 3.1.1 7 行统一验收口径表。
-- 删除本机审查目录绝对路径（`D:\医+AI\_review3\`），改为「本地临时审查目录（不进入 Git）」；保留脱敏审查摘要、测试数量、P1 修复情况与最终验证结果。
+- 删除本机审查目录的绝对路径；改为「本地临时审查目录（不进入 Git）」；保留脱敏审查摘要、测试数量、P1 修复情况与最终验证结果。
 
 ### 2.6 `docs/VOICE_MODULE_STATUS.md` / `reports/voice_round1_status.md`（机器路径）
 
-- 所有 `Get-ChildItem D:\医+AI …`、`Get-ChildItem D:\ …`、`Test-Path F:\` 等本机盘符命令，改为通用变量：
+- 所有使用本机盘符的目录搜索命令，改为通用变量：
   - `$PROJECT_ROOT`、`$HOME`；上游 README 示例数据盘改为文字说明「本机不存在该示例盘」。
 - 保留有实际价值的运行命令与结论（0 个模型/录音、无法重训、未经许可不得替代数据）。
 
@@ -92,8 +92,8 @@
 
 - `scripts/eeg/predict_one.py`：示例命令中的真实受试者路径 → `<participant_id>` 占位符。
 - `tests/test_eeg_pipeline.py`：重复记录测试由「精确断言两个具体受试者编号」改为「断言恰好 2 条被排除且不在特征集中」——验证强度不变，不再包含编号字面量。
-- `backend/tests/test_api.py`：移除机器专属正则 `r"D:\\医"`（已有通用盘符检测）；合成夹具 `sub-MDDS13` → `sub-EXAMPLE01`。
-- `frontend/tests/report.spec.js`：合成夹具 `sub-MDDS13` → `sub-EXAMPLE01`。
+- `backend/tests/test_api.py`：移除机器专属的中文路径正则（已有通用盘符检测）；合成夹具中的具体受试者编号 → 通用占位 `sub-EXAMPLE01`。
+- `frontend/tests/report.spec.js`：合成夹具中的具体受试者编号 → 通用占位 `sub-EXAMPLE01`。
 
 > 以上测试改动仅替换合成夹具/断言方式，未改变任何产品代码、模型、算法、数据处理或页面。
 
@@ -103,7 +103,7 @@
 
 | 扫描项 | 命令 | 结果 |
 |---|---|---|
-| Git 跟踪 Markdown 中的 `sub-HS` / `sub-MDDS` | `git grep -n -E 'sub-(HS|MDDS)' -- '*.md'` | **0 命中** |
+| Git 跟踪 Markdown 中的具体受试者编号前缀 | 对全部跟踪 Markdown 执行受试者编号前缀正则搜索（不在报告内重复字面量） | **0 命中** |
 | 全部 Git 跟踪文件中的**具体**编号（带数字） | `git grep -n -E 'sub-(HS[0-9]+|MDDS[0-9]+)'` | **0 命中** |
 | 演示编号与真实编号映射 | 人工检查 `docs/ROUND1_REPORT.md` §4 | 已删除映射列与映射说明 |
 | 内部映射文件是否入库 | `git ls-files` 检查 `demo_index` / `manifest.csv` / `split.json` | **未跟踪**（仅本地 `data/`，已 gitignore） |
@@ -117,8 +117,8 @@
 | 扫描项 | 命令 | 结果 |
 |---|---|---|
 | Markdown 中的盘符路径（排除 URL / 127.0.0.1） | `git grep -n -E '[A-Za-z]:[\\/][^/]' -- '*.md'` + 过滤 | **0 命中** |
-| Markdown 中的本机项目路径片段 `医+AI` | `git grep -n '医+AI' -- '*.md'` | **0 命中** |
-| Markdown 中的本地审查目录 `_review3` | `git grep -n '_review3' -- '*.md'` | **0 命中** |
+| Markdown 中的本机项目目录名片段 | Git grep 检查（不重复字面量） | **0 命中** |
+| Markdown 中的本地审查目录名 | Git grep 检查（不重复字面量） | **0 命中** |
 | 命令中的通用变量 | `$PROJECT_ROOT` / `$HOME` | 已统一 |
 
 ---
