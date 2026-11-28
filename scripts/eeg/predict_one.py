@@ -5,7 +5,7 @@ Examples
     python -m scripts.eeg.predict_one --list
     python -m scripts.eeg.predict_one --sample EEG-01
     python -m scripts.eeg.predict_one --sample EEG-04 --json-out tmp/eeg04.json
-    python -m scripts.eeg.predict_one --edf "data/eeg/raw/nm000114/v1.0.0/sub-HS11/eeg/sub-HS11_task-eyesClosed_eeg.edf"
+    python -m scripts.eeg.predict_one --edf "data/eeg/raw/nm000114/v1.0.0/<participant_id>/eeg/<participant_id>_task-eyesClosed_eeg.edf"
 
 The command performs real inference on the EDF file.  It never reads a stored
 prediction.  Exit code is 0 on success, 2 on a failed module result.

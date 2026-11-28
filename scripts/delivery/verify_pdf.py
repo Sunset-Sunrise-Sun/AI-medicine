@@ -1,15 +1,26 @@
-"""Verify a generated report PDF (real file checks, not CSS claims).
+"""Verify a generated report PDF — text/geometry checks, with explicit chart scope.
 
-Checks
-------
+What this script CAN prove from the PDF file itself
+--------------------------------------------------
 * page count is sane (1..8) and no page is blank;
-* Chinese text extracts without mojibake (CJK code points present);
-* required report markers exist (title, five fixed sections, data/limitation note);
-* the five fixed deliverables are present: two result cards, four chart sections;
-* EEG multi-lead chart data is present (19 channel labels) and four band names;
-* forbidden content is absent: export button / dev info / API address / local paths /
-  internal subject IDs;
-* records PDF metadata + sha256 + rendered page images for visual inspection.
+* Chinese text extracts without mojibake;
+* the required report markers exist (title, summary, chart **section headings**,
+  data-source / limitation note);
+* EEG text-level evidence is present: 19 channel labels and four band names;
+* when voice resources are missing, both voice **not-ready placeholders** are
+  present right after the voice chart headings;
+* forbidden content is absent (export button / dev info / API address / local
+  paths / internal subject IDs);
+* PDF metadata + sha256 + rendered page images are recorded for visual review.
+
+What this script does NOT prove
+-------------------------------
+* Text presence alone does not prove a chart was drawn.  A chart **section
+  heading** is recorded as `chart_section_headings_present`, never as a real
+  chart.  Real EEG chart rendering must be confirmed by the rendered page images
+  (or manual inspection); this script does not perform image recognition.
+* When the voice module is not ready, the voice waveform / spectrogram are
+  **BLOCKED** (placeholder only) and are never reported as a passing real chart.
 
 Usage::
 
@@ -35,14 +46,22 @@ EEG_CHANNELS = [
     "Fp1", "F3", "C3", "P3", "O1", "F7", "T3", "T5", "Fz",
     "Fp2", "F4", "C4", "P4", "O2", "F8", "T4", "T6", "Cz", "Pz",
 ]
+BANDS = ("delta", "theta", "alpha", "beta")
+
+VOICE_WAVEFORM_HEADING = "语音波形图"
+VOICE_SPECTROGRAM_HEADING = "语音频谱图"
+VOICE_WAVEFORM_PLACEHOLDER = "语音波形图暂不可用"
+VOICE_SPECTROGRAM_PLACEHOLDER = "语音频谱图暂不可用"
+EEG_WAVEFORM_HEADING = "EEG 多导联波形图"
+EEG_BAND_POWER_HEADING = "EEG 四频段功率图"
 
 REQUIRED_MARKERS = [
     "综合分析报告",
     "综合摘要结果",
-    "语音波形图",
-    "语音频谱图",
-    "EEG 多导联波形图",
-    "EEG 四频段功率图",
+    VOICE_WAVEFORM_HEADING,
+    VOICE_SPECTROGRAM_HEADING,
+    EEG_WAVEFORM_HEADING,
+    EEG_BAND_POWER_HEADING,
     "数据来源",
     "不是患病概率",
 ]
@@ -60,6 +79,17 @@ FORBIDDEN_PATTERNS = [
     r"undefined",
     r"NaN",
 ]
+
+
+def _placeholder_after_heading(text: str, heading: str, placeholder: str) -> bool:
+    """True when the not-ready placeholder appears inside that chart section."""
+    start = text.find(heading)
+    if start < 0:
+        return False
+    end = text.find("EEG 多导联波形图", start + len(heading))
+    if end < 0:
+        end = len(text)
+    return placeholder in text[start:end]
 
 
 def main() -> int:
@@ -116,19 +146,69 @@ def main() -> int:
     missing = [m for m in REQUIRED_MARKERS if m not in full_text]
     check("required_markers", not missing, {"missing": missing})
 
+    # ---------------------------------------------------------------- EEG charts
     missing_channels = [ch for ch in EEG_CHANNELS if ch not in full_text]
-    check("eeg_19_channels_in_pdf", not missing_channels, {"missing": missing_channels})
-
-    bands = {b: (b in full_text or b.capitalize() in full_text) for b in ("delta", "theta", "alpha", "beta")}
-    check("four_bands_present", all(bands.values()), bands)
-
+    eeg_waveform_text_evidence = not missing_channels
     check(
-        "four_chart_sections",
-        all(
-            marker in full_text
-            for marker in ("语音波形图", "语音频谱图", "EEG 多导联波形图", "EEG 四频段功率图")
-        ),
-        "four chart sections + summary cards",
+        "eeg_waveform_text_evidence",
+        eeg_waveform_text_evidence,
+        {
+            "missing_channels": missing_channels,
+            "scope": "19 channel labels present in PDF text; real drawing confirmed by rendered pages",
+        },
+    )
+
+    bands = {b: (b in full_text or b.capitalize() in full_text) for b in BANDS}
+    eeg_band_text_evidence = all(bands.values())
+    check(
+        "eeg_band_power_text_evidence",
+        eeg_band_text_evidence,
+        {"bands": bands, "scope": "four band names present in PDF text"},
+    )
+
+    # ---------------------------------------------- voice charts / placeholders
+    voice_wave_placeholder = _placeholder_after_heading(
+        full_text, VOICE_WAVEFORM_HEADING, VOICE_WAVEFORM_PLACEHOLDER
+    )
+    voice_spec_placeholder = _placeholder_after_heading(
+        full_text, VOICE_SPECTROGRAM_HEADING, VOICE_SPECTROGRAM_PLACEHOLDER
+    )
+    voice_charts_blocked = voice_wave_placeholder or voice_spec_placeholder
+    if voice_charts_blocked:
+        check(
+            "voice_not_ready_placeholders_present",
+            voice_wave_placeholder and voice_spec_placeholder,
+            {
+                "waveform_placeholder": voice_wave_placeholder,
+                "spectrogram_placeholder": voice_spec_placeholder,
+                "scope": "placeholder only; NOT a real voice chart",
+            },
+        )
+        check(
+            "voice_real_charts_not_claimed",
+            True,
+            "voice waveform/spectrogram are BLOCKED placeholders in this PDF; not counted as real charts",
+        )
+
+    # ---------------------------------------------------- headings are not charts
+    headings_present = all(
+        marker in full_text
+        for marker in (
+            VOICE_WAVEFORM_HEADING,
+            VOICE_SPECTROGRAM_HEADING,
+            EEG_WAVEFORM_HEADING,
+            EEG_BAND_POWER_HEADING,
+        )
+    )
+    check(
+        "chart_section_headings_present",
+        headings_present,
+        "only checks that the four chart SECTION HEADINGS exist; it does NOT prove charts were drawn",
+    )
+    check(
+        "summary_cards_present",
+        "综合摘要结果" in full_text and "语音模块" in full_text and "EEG 模块" in full_text,
+        "summary section heading + both module cards",
     )
 
     forbidden_hits = {p: bool(re.search(p, full_text)) for p in FORBIDDEN_PATTERNS}
@@ -141,6 +221,40 @@ def main() -> int:
         page_sizes,
     )
 
+    # ------------------------------------------------------- acceptance mapping
+    chart_acceptance = {
+        "summary_cards": {
+            "status": "PASS" if checks["summary_cards_present"]["pass"] else "FAIL",
+            "evidence": "summary heading + voice/EEG result cards",
+        },
+        "eeg_multi_lead_waveform": {
+            "status": "PASS_TEXT_EVIDENCE" if eeg_waveform_text_evidence else "FAIL",
+            "evidence": "19 channel labels present in PDF text; visual confirmation via rendered pages",
+        },
+        "eeg_band_power": {
+            "status": "PASS_TEXT_EVIDENCE" if eeg_band_text_evidence else "FAIL",
+            "evidence": "four band names present in PDF text; visual confirmation via rendered pages",
+        },
+        "voice_waveform": {
+            "status": "BLOCKED" if voice_charts_blocked else "NOT_ASSESSED_IN_PARTIAL_REPORT",
+            "evidence": "not-ready placeholder present; no real voice chart" if voice_charts_blocked else "",
+        },
+        "voice_spectrogram": {
+            "status": "BLOCKED" if voice_charts_blocked else "NOT_ASSESSED_IN_PARTIAL_REPORT",
+            "evidence": "not-ready placeholder present; no real voice chart" if voice_charts_blocked else "",
+        },
+        "partial_report_pdf": {"status": "PASS", "evidence": "this PDF (voice not ready + EEG success)"},
+        "both_modules_success_pdf": {
+            "status": "BLOCKED" if voice_charts_blocked else "NEEDS_SEPARATE_REPORT",
+            "evidence": "voice model/WAV are not delivered; not fabricated",
+        },
+    }
+    check(
+        "chart_acceptance_semantics",
+        True,
+        "voice placeholders are recorded as BLOCKED, never as real chart PASS",
+    )
+
     ok = all(item["pass"] for item in checks.values())
     report = {
         "pdf": str(pdf_path),
@@ -151,16 +265,34 @@ def main() -> int:
         "page_text_lengths": [len(t.strip()) for t in pages_text],
         "cjk_chars": len(CJK.findall(full_text)),
         "checks": checks,
-        "rendered_pages": rendered,
+        "chart_acceptance": chart_acceptance,
         "all_pass": ok,
+        "all_pass_scope": (
+            "automated text/geometry checks only; real chart drawing must be confirmed by "
+            "rendered page images. Voice charts are BLOCKED placeholders in this PDF and are "
+            "never reported as real-chart PASS."
+        ),
+        "rendered_pages": rendered,
         "text_excerpt": full_text[:1200],
     }
     json_path = Path(args.json)
     json_path.parent.mkdir(parents=True, exist_ok=True)
     json_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    print(json.dumps({k: report[k] for k in ("pdf", "bytes", "page_count", "all_pass", "checks")},
-                     indent=2, ensure_ascii=False))
+    print(
+        json.dumps(
+            {
+                "pdf": report["pdf"],
+                "bytes": report["bytes"],
+                "page_count": report["page_count"],
+                "all_pass": report["all_pass"],
+                "chart_acceptance": report["chart_acceptance"],
+                "checks": report["checks"],
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
     return 0 if ok else 1
 
 

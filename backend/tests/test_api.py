@@ -32,7 +32,6 @@ ROUND1_REFERENCE_SCORES = {
 
 FORBIDDEN_LEAK_PATTERNS = (
     r"[A-Za-z]:\\",
-    r"D:\\医",
     r"sub-MDDS",
     r"sub-HS",
     r"internal_subject_id",
@@ -231,7 +230,7 @@ def test_public_filter_drops_internal_fields_and_paths():
         "quality": {},
         "visualization": {},
         "source_note": "模型路径 D:\\secret\\model.joblib 缺失",
-        "internal_subject_id": "sub-MDDS13",
+        "internal_subject_id": "sub-EXAMPLE01",
         "archive_label_of_record": "archive_MDD",
         "error": {"code": "MODEL_MISSING", "message": "见 D:\\secret\\model.joblib"},
     }

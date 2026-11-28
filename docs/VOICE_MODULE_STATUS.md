@@ -121,15 +121,14 @@ python androids_screen_v2.py predict "<model_path>" "<录音文件.wav>"
 
 ## 5. 训练数据与模型产物排查（全机搜索，实际执行）
 
-| 搜索 | 命令 | 结果 |
+| 搜索 | 命令（通用变量，不含本机盘符） | 结果 |
 |---|---|---|
-| 项目内模型 | `Get-ChildItem D:\医+AI -Recurse -Include *.pkl,*.pickle,*.joblib` | 0 个 |
-| 项目内录音 | `Get-ChildItem D:\医+AI -Recurse -Include *.wav` | 0 个 |
-| 机器上 Androids 目录 | `Get-ChildItem D:\ -Directory -Recurse -Filter "*Androids*" -Depth 5` | 仅本轮创建的 `_external\androids_v2*` |
-| `fold-lists.csv` | `Get-ChildItem D:\ -File -Recurse -Filter "fold-lists.csv" -Depth 6` | 0 个 |
-| `Reading-Task` 目录 | `Get-ChildItem D:\ -Directory -Recurse -Filter "Reading-Task" -Depth 6` | 0 个 |
-| 用户目录同名搜索 | `Get-ChildItem $env:USERPROFILE -Recurse -Filter "*Androids*" / "fold-lists.csv"` | 0 个 |
-| README 示例数据盘 | `Test-Path F:\` | `False`（F 盘不存在） |
+| 项目内模型 | `Get-ChildItem $PROJECT_ROOT -Recurse -Include *.pkl,*.pickle,*.joblib` | 0 个 |
+| 项目内录音 | `Get-ChildItem $PROJECT_ROOT -Recurse -Include *.wav` | 0 个 |
+| 用户目录 / 数据盘 Androids 目录 | 在 `$HOME` 等用户可访问目录做只读目录搜索（`-Filter "*Androids*"`） | 仅本轮创建的只读副本 `_external\androids_v2*` |
+| `fold-lists.csv` | 同上路径搜索（`-Filter "fold-lists.csv"`） | 0 个 |
+| `Reading-Task` 目录 | 同上路径搜索（`-Filter "Reading-Task"`） | 0 个 |
+| 上游 README 示例数据盘 | 上游仓库示例路径指向某个本地数据盘 | 本机不存在该示例盘；不影响结论（上游仓库未随代码提供训练数据） |
 | 机器上其它 WAV | 用户文档目录下仅有 6 个**与本项目无关**的竞赛音频（非 Androids 数据集） | **不可使用**（不可用其它数据集冒充 Androids 样本） |
 
 结论：**本机既没有已训练模型，也没有可复现训练所需的 Androids Corpus 与 `fold-lists.csv`；本机重训 BLOCKED。**

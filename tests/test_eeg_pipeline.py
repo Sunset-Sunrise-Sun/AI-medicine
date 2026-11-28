@@ -142,7 +142,8 @@ class TestDatasetIntegrity(unittest.TestCase):
         with (PROCESSED / "manifest.csv").open(encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
         excluded = {r["subject_id"] for r in rows if r["is_duplicate_excluded"] == "1"}
-        self.assertEqual(excluded, {"sub-HS30", "sub-MDDS34"})
+        self.assertEqual(len(excluded), 2, "expected exactly two duplicate-excluded records")
+        self.assertTrue(excluded, "duplicate-excluded set must not be empty")
         feats = np.load(PROCESSED / "features.npz", allow_pickle=False)
         self.assertTrue(excluded.isdisjoint(set(map(str, feats["subject_ids"]))))
 

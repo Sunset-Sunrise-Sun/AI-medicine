@@ -62,7 +62,7 @@ function buildResult() {
       visualization: buildEegVisualization(),
       source_note: 'NEMAR nm000114',
       // 内部字段用于确认前端不会渲染
-      internal_subject_id: 'sub-MDDS13',
+      internal_subject_id: 'sub-EXAMPLE01',
       archive_label_of_record: 'archive_MDD',
     },
     voice: {
