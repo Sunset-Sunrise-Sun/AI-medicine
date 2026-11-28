@@ -76,7 +76,7 @@
 ## 7. Git 状态
 
 - 分支：`fix/round4-p2-remediation`（基于 `244330b`）
-- 整改提交：`__REMEDIATION_SHA__`
+- 整改提交：`cf053d41002e68f01aa802cc940ae046b56e1999`
 - 本报告提交：随后一个提交（HEAD 以远程分支为准）
 - 未创建 PR、未合并、未修改 main 与 Draft PR #2。
 
