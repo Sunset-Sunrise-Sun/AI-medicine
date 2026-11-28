@@ -134,7 +134,7 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
 |---|---|
 | `git diff --check` | OK（无空白错误） |
 | Markdown 具体参与者代号 | **0 命中** |
-| Markdown 受试者编号前缀（`sub-…`） | **0 命中** |
+| Markdown 具体受试者编号前缀 | **0 命中**（仅有 1 处合成占位 `sub-EXAMPLE01`，非真实编号） |
 | Markdown 机器盘符路径（排除 URL / 127.0.0.1） | **0 命中** |
 | Git 跟踪 EDF/WAV/PKL/JOBLIB/PDF/NPZ | **无** |
 | 受试者映射 / 患者报告 / 生成 PDF 入库 | **无** |
@@ -147,7 +147,7 @@ python scripts/delivery/verify_pdf.py --pdf reports/generated/pdf/round3_partial
 
 - 相对 Round 3 HEAD `4a4f2de` 的最终累计 diff：**19 个文件，+1136 / −100**。
 - 逐文件新增/删除统计见 `docs/ROUND3_FINAL_CLEANUP_REPORT.md` §2（数字取自 `git diff --numstat 4a4f2de..HEAD`，与 GitHub Compare 同源）。
-- 本轮微修本身只触及 5 个文件（2 个文档修改、1 个校验器修改、1 个测试新增、1 个报告新增）。
+- 本轮微修本身只触及 6 个文件：2 个既有文档修改（`docs/ROUND1_REPORT.md`、`docs/ROUND3_FINAL_CLEANUP_REPORT.md`）、1 个新增报告、1 个校验器修改（`verify_pdf.py`）、1 个脚本匿名化修改（`subject_uniqueness_check.py`）、1 个新增测试。
 
 ---
 
